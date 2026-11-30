@@ -98,14 +98,14 @@ def main():
                     page.click('#apply-style')
                     before = page.locator('#legend-gradient').get_attribute('style')
                     page.click('[data-set-theme=dark]')
-                    page.wait_for_function('document.querySelectorAll(".leaflet-tile[src*=dark_all]").length > 0')
+                    page.wait_for_function("document.querySelectorAll('.leaflet-tile[src*=\"tile.openstreetmap.org\"]').length > 0")
                     page.wait_for_timeout(180)
                     assert page.locator('#legend-gradient').get_attribute('style') == before
                     assert page.evaluate('localStorage.getItem("athena.theme")') == 'dark'
                     capture(page, 'athena-dark')
                     page.reload(wait_until='networkidle'); ready(page)
                     assert page.locator('html').get_attribute('data-theme') == 'dark'
-                    page.locator('.leaflet-control-layers-toggle').click()
+                    page.locator('#map-layers-section > summary').click()
                     page.wait_for_selector('.leaflet-control-layers-expanded')
                     humidity = page.locator('.leaflet-control-layers-overlays label').filter(has_text='Humedad del suelo').locator('input')
                     humidity.uncheck()
@@ -116,6 +116,15 @@ def main():
                     page.click('#coordinates-form button')
                     page.wait_for_selector('.leaflet-popup-content')
                     assert page.locator('.leaflet-popup-content').inner_text() == '0.322 m³/m³'
+                    assert page.locator('#temporal-section').get_attribute('open') is None
+                    page.locator('#temporal-section > summary').click()
+                    page.fill('#temporal-start', '2026-11-20')
+                    page.fill('#temporal-end', '2026-11-25')
+                    page.click('#temporal-select')
+                    with page.expect_response(lambda response: '/api/history/point?' in response.url) as temporal:
+                        page.locator('#map').click()
+                    assert temporal.value.ok and len(temporal.value.json()) == 6
+                    page.get_by_role('button', name='Descargar CSV').wait_for()
                     manage('import-raster', '--input', sample, '--layer', 'demo_surface', '--date', '2026-11-26', '--title', 'Ejemplo', '--demo', '--timezone', 'America/Lima')
                     page.click('#refresh')
                     page.wait_for_function('document.querySelector("#date").value === "2026-11-26"')
@@ -128,14 +137,15 @@ def main():
                     page.click('#refresh'); page.wait_for_function('document.querySelectorAll("#layer option").length === 2')
                     page.select_option('#layer', 'smap_l4_surface')
                     assert page.locator('#date option').count() == 1
-                    assert 'primeros 5 cm' in page.locator('#product-description').inner_text()
-                    page.locator('.leaflet-control-layers-toggle').click()
+                    assert '0 y 5 cm' in page.locator('#product-description').inner_text()
+                    if page.locator('#map-layers-section').get_attribute('open') is None:
+                        page.locator('#map-layers-section > summary').click()
                     page.wait_for_selector('.leaflet-control-layers-expanded')
                     hydro = page.locator('.leaflet-control-layers-overlays label').filter(has_text='Límite hidrográfico de prueba').locator('input')
                     hydro.check(); assert hydro.is_checked()
                     page.mouse.move(500, 400)
                     page.click('.about-link'); page.wait_for_url('**/about.html')
-                    assert page.locator('.about-hero h1').inner_text() == 'ATHENA'
+                    assert page.locator('.about-hero h1').inner_text() == 'ATHENA v1.0'
                     assert page.locator('html').get_attribute('data-theme') == 'dark'
                     capture(page, 'athena-about')
                     page.click('.open-viewer'); ready(page)

@@ -32,22 +32,61 @@
   </header>
   <main class="workspace">
     <aside class="sidebar" aria-label="Configuración del visor">
-      <section class="panel" aria-labelledby="source-section-title">
-        <h2 id="source-section-title">Fuente de información y fecha</h2>
+      <details class="panel" open>
+        <summary>Localización</summary>
+        <button id="national-view" type="button" class="outline-button" disabled>Regresar a la vista nacional</button>
+        <form id="coordinates-form">
+          <div class="two-columns">
+            <div><label for="longitude">Longitud</label><input id="longitude" type="number" min="-180" max="180" step="any" placeholder="-77.0428" required></div>
+            <div><label for="latitude">Latitud</label><input id="latitude" type="number" min="-90" max="90" step="any" placeholder="-12.0464" required></div>
+          </div>
+          <p class="hint">WGS84 en grados decimales.</p>
+          <button type="submit" class="outline-button">Localizar y consultar</button>
+        </form>
+        <div class="basin-search">
+          <label for="department">Buscador por departamento</label>
+          <select id="department" aria-describedby="department-status" disabled>
+            <option value="">Cargando departamentos…</option>
+          </select>
+          <p id="department-status" class="field-error" role="status"></p>
+        </div>
+        <div class="basin-search">
+          <label for="basin">Buscador por unidad hidrográfica</label>
+          <select id="basin" aria-describedby="basin-status" disabled>
+            <option value="">Cargando unidades hidrográficas…</option>
+          </select>
+          <p id="basin-status" class="field-error" role="status"></p>
+        </div>
+      </details>
+      <details class="panel" open>
+        <summary>Fuente de información</summary>
         <label for="layer">Producto grillado</label>
         <select id="layer" aria-describedby="product-description product-adjustment" disabled><option>Cargando productos…</option></select>
         <div class="product-note"><p id="product-description">Selecciona un producto para consultar su descripción.</p><p id="product-adjustment"></p></div>
-        <label for="date">Fecha disponible</label>
-        <div class="date-row">
-          <button type="button" id="previous" class="icon-button" title="Fecha anterior" aria-label="Fecha anterior" disabled>‹</button>
-          <select id="date" aria-describedby="date-info" disabled><option>Sin fechas</option></select>
-          <button type="button" id="next" class="icon-button" title="Fecha siguiente" aria-label="Fecha siguiente" disabled>›</button>
-        </div>
-        <p id="date-info" class="hint">Día calendario de Perú · UTC−5.</p>
-        <button type="button" id="refresh" class="outline-button"><span class="refresh-icon" aria-hidden="true">↻</span> Actualizar catálogo</button>
-      </section>
-      <section class="panel" aria-labelledby="appearance-section-title">
-        <h2 id="appearance-section-title">Apariencia de la información</h2>
+        <details class="panel-subsection" open>
+          <summary>Monitoreo diario</summary>
+          <label for="date">Fecha disponible</label>
+          <div class="date-row">
+            <button type="button" id="previous" class="icon-button" title="Fecha anterior" aria-label="Fecha anterior" disabled>‹</button>
+            <select id="date" aria-describedby="date-info" disabled><option>Sin fechas</option></select>
+            <button type="button" id="next" class="icon-button" title="Fecha siguiente" aria-label="Fecha siguiente" disabled>›</button>
+          </div>
+          <p id="date-info" class="hint">Día calendario de Perú · UTC−5.</p>
+          <button type="button" id="refresh" class="outline-button"><span class="refresh-icon" aria-hidden="true">↻</span> Actualizar catálogo</button>
+        </details>
+        <details class="panel-subsection" id="temporal-section">
+          <summary>Análisis temporal</summary>
+          <div class="two-columns">
+            <div><label for="temporal-start">Fecha inicial</label><input id="temporal-start" type="date" required disabled></div>
+            <div><label for="temporal-end">Fecha final</label><input id="temporal-end" type="date" required disabled></div>
+          </div>
+          <p class="hint">Hasta 90 días calendario, incluidas ambas fechas.</p>
+          <p id="temporal-status" class="hint" role="status"></p>
+          <button id="temporal-select" class="outline-button" type="button" aria-pressed="false" disabled>Seleccionar punto en el mapa</button>
+        </details>
+      </details>
+      <details class="panel" open>
+        <summary>Apariencia del mapa</summary>
         <fieldset class="appearance-mode" aria-label="Modo de visualización">
           <label><input type="radio" name="appearance-mode" value="humedad_continua" checked> Unidades volumétricas (m³/m³)</label>
           <label><input type="radio" name="appearance-mode" value="percentiles"> Percentiles</label>
@@ -66,33 +105,11 @@
           <input id="opacity" type="range" min="0" max="100" value="85">
           <button id="apply-style" type="submit" class="primary-button">Aplicar</button>
         </form>
-      </section>
-      <section class="panel" aria-labelledby="coordinates-section-title">
-        <h2 id="coordinates-section-title">Buscador</h2>
-        <button id="national-view" type="button" class="outline-button" disabled>Regresar a la vista nacional</button>
-        <div class="basin-search">
-          <label for="department">Buscador por departamento</label>
-          <select id="department" aria-describedby="department-status" disabled>
-            <option value="">Cargando departamentos…</option>
-          </select>
-          <p id="department-status" class="field-error" role="status"></p>
-        </div>
-        <div class="basin-search">
-          <label for="basin">Buscador por unidad hidrográfica</label>
-          <select id="basin" aria-describedby="basin-status" disabled>
-            <option value="">Cargando unidades hidrográficas…</option>
-          </select>
-          <p id="basin-status" class="field-error" role="status"></p>
-        </div>
-        <form id="coordinates-form">
-          <div class="two-columns">
-            <div><label for="longitude">Longitud</label><input id="longitude" type="number" min="-180" max="180" step="any" placeholder="-77.0428" required></div>
-            <div><label for="latitude">Latitud</label><input id="latitude" type="number" min="-90" max="90" step="any" placeholder="-12.0464" required></div>
-          </div>
-          <p class="hint">WGS84 en grados decimales.</p>
-          <button type="submit" class="outline-button">Localizar y consultar</button>
-        </form>
-      </section>
+        <details class="panel-subsection" id="map-layers-section">
+          <summary>Capas y mapas base</summary>
+          <div id="sidebar-layers"></div>
+        </details>
+      </details>
     </aside>
     <section class="map-panel" aria-label="Visor nacional de humedad del suelo">
       <div id="map" aria-label="Mapa: haz clic para consultar el valor del píxel"></div>

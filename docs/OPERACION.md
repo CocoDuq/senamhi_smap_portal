@@ -55,6 +55,10 @@ El servidor estándar permite un piloto funcional; no se ha dimensionado para tr
 
 ## Persistencia y copias
 
+El visor abre la última fecha publicada del producto seleccionado. El análisis puntual se ejecuta solo al elegir un punto con el modo de análisis activo. El periodo máximo es de 90 días calendario entre la primera y la última fecha del catálogo. Las fechas intermedias sin datos aparecen vacías en el gráfico y en el CSV.
+
+La compilación de prueba (`scripts/build_preview.py`) publica solo el día completo más reciente que encuentre. Para que el historial sobreviva a reinicios o despliegues, conserva `catalog.sqlite` y los GeoTIFF correspondientes en un `DATA_DIR` persistente o restaura el conjunto desde un respaldo antes de iniciar el visor. La instalación de prueba con disco efímero solo dispondrá de las fechas incluidas en su compilación.
+
 Respalda el catálogo junto con todos los archivos que referencia. Un SQLite copiado mientras está activo debe guardarse con su API de backup, no copiando solo el archivo principal y olvidando el WAL. Ejemplo:
 
 ```python

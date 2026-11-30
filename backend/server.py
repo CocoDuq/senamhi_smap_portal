@@ -115,11 +115,14 @@ class Handler(BaseHTTPRequestHandler):
                 vector['revision'] = str(file.stat().st_mtime_ns)
             return self.json({'layers': catalog.layers(), 'vectors': vectors})
         if path == '/api/point':
-            return self.json(query_point(params['layer'], params['date'], float(params['lat']), float(params['lon'])))
+            return self.json(query_point(params['layer'], params['date'], float(params['lat']), float(params['lon']),
+                                         percentiles=params.get('mode') == 'percentiles'))
         if path == '/api/history/point':
-            return self.json(point_history(params['layer'], float(params['lat']), float(params['lon'])))
+            return self.json(point_history(params['layer'], float(params['lat']), float(params['lon']),
+                                           params['start'], params['end']))
         if path == '/api/history/zone':
-            return self.json(zone_history(params['layer'], params['kind'], int(params['index'])))
+            return self.json(zone_history(params['layer'], params['kind'], int(params['index']),
+                                          params['start'], params['end']))
         if path == '/api/basins':
             file = data_path('vectors/cuencas.geojson')
             return self.json(basin_index(file, file.stat().st_mtime_ns))

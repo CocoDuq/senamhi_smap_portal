@@ -1,6 +1,8 @@
 """Series diarias sobre el píxel o el polígono seleccionado."""
 from contextlib import closing
+from datetime import date, timedelta
 from functools import lru_cache
+from threading import Lock
 
 import fiona
 from fiona.model import to_dict
@@ -16,24 +18,46 @@ from .point import sample_point, validate_point
 
 
 BOUNDARY_FILES = {'department': 'limite_departamentos.geojson', 'basin': 'cuencas.geojson'}
+POINT_HISTORY_LOCKS = tuple(Lock() for _ in range(8))
 
 
-def history(layer):
+def history(layer, start, end):
     catalog.validate_id(layer)
+    first = date.fromisoformat(catalog.validate_date(start))
+    last = date.fromisoformat(catalog.validate_date(end))
+    duration = (last - first).days + 1
+    if not 1 <= duration <= 90:
+        raise ValueError('El periodo debe incluir entre 1 y 90 días calendario')
     with closing(catalog.connect()) as db:
-        rows = db.execute('''SELECT day, path FROM rasters WHERE layer = ?
-            AND day >= date((SELECT max(day) FROM rasters WHERE layer = ?), '-29 days')
-            ORDER BY day''', (layer, layer)).fetchall()
-    return rows
+        db.execute('BEGIN')
+        earliest, latest = db.execute('SELECT min(day), max(day) FROM rasters WHERE layer = ?', (layer,)).fetchone()
+        if earliest is None:
+            raise FileNotFoundError('No hay fechas publicadas para este producto')
+        if start < earliest or end > latest:
+            raise ValueError(f'El periodo debe estar entre {earliest} y {latest}')
+        paths = dict(db.execute('SELECT day, path FROM rasters WHERE layer = ? AND day BETWEEN ? AND ?',
+                                (layer, start, end)).fetchall())
+    days = ((first + timedelta(days=offset)).isoformat() for offset in range(duration))
+    return tuple((day, paths.get(day)) for day in days)
 
 
-def point_history(layer, lat, lon):
+def point_history(layer, lat, lon, start, end):
     validate_point(lat, lon)
+    # Las rutas de los COG publicados incluyen una revisión inmutable.
+    entries = tuple((day, str(data_path(path)) if path else None) for day, path in history(layer, start, end))
+    lock = POINT_HISTORY_LOCKS[hash((entries, lat, lon)) % len(POINT_HISTORY_LOCKS)]
+    with lock:
+        result = cached_point_history(entries, lat, lon)
+    return [{'date': day, 'value': value} for day, value in result]
+
+
+@lru_cache(maxsize=256)
+def cached_point_history(entries, lat, lon):
     result = []
-    for row in history(layer):
-        sample = sample_point(data_path(row['path']), lat, lon)
-        result.append({'date': row['day'], 'value': sample[0] if sample else None})
-    return result
+    for day, path in entries:
+        sample = sample_point(path, lat, lon) if path else None
+        result.append((day, round(sample[0], 6) if sample else None))
+    return tuple(result)
 
 
 @lru_cache(maxsize=8)
@@ -45,14 +69,18 @@ def boundary_geometry(path, revision, index):
         return source.crs, to_dict(feature.geometry)
 
 
-def zone_history(layer, kind, index):
+def zone_history(layer, kind, index, start, end):
+    entries = history(layer, start, end)
     file = data_path(f'vectors/{BOUNDARY_FILES[kind]}')
     crs, geometry = boundary_geometry(file, file.stat().st_mtime_ns, index)
     grids = {}
     result = []
-    for row in history(layer):
+    for day, path in entries:
         stats = dict.fromkeys(('mean', 'min', 'max', 'median'))
-        with rasterio.open(data_path(row['path'])) as src:
+        result.append({'date': day, **stats})
+        if not path:
+            continue
+        with rasterio.open(data_path(path)) as src:
             grid = (src.crs, src.transform, src.width, src.height)
             if grid not in grids:
                 projected = transform_geom(crs, src.crs, geometry)
@@ -71,5 +99,5 @@ def zone_history(layer, kind, index):
                 if values.size:
                     stats.update(mean=float(values.mean(dtype=np.float64)), min=float(values.min()),
                                  max=float(values.max()), median=float(np.median(values)))
-        result.append({'date': row['day'], **stats})
+        result[-1].update(stats)
     return result

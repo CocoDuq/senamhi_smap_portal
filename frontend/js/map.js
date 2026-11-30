@@ -41,37 +41,7 @@ export function createMap(config) {
   const layerControl = L.control.layers(baseChoices, {'Humedad del suelo': rasterGroup}, {
     position: 'topright', collapsed: false, sortLayers: false,
   }).addTo(map);
-  // Apertura explícita mediante botón, sin cambios de estado al pasar el ratón.
-  layerControl.options.collapsed = true;
-  layerControl.collapse();
-  const toggle = layerControl.getContainer().querySelector('.leaflet-control-layers-toggle');
-  toggle.setAttribute('title', 'Capas y mapas base');
-  toggle.setAttribute('aria-label', 'Capas y mapas base');
-  toggle.setAttribute('aria-expanded', 'false');
-  L.DomEvent.off(toggle, 'click keydown');
-  function setLayerControlOpen(open) {
-    open ? layerControl.expand() : layerControl.collapse();
-    toggle.setAttribute('aria-expanded', String(open));
-    toggle.textContent = open ? '×' : '';
-  }
-  L.DomEvent.on(toggle, 'click', event => {
-    L.DomEvent.stop(event);
-    setLayerControlOpen(toggle.getAttribute('aria-expanded') !== 'true');
-  });
-  L.DomEvent.on(toggle, 'keydown', event => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      L.DomEvent.stop(event);
-      setLayerControlOpen(toggle.getAttribute('aria-expanded') !== 'true');
-    }
-  });
-  document.addEventListener('click', event => {
-    if (!layerControl.getContainer().contains(event.target)) setLayerControlOpen(false);
-  });
-  document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
-      setLayerControlOpen(false); toggle.focus();
-    }
-  });
+  document.getElementById('sidebar-layers').append(layerControl.getContainer());
   function sectionHeadings() {
     for (const [selector, title] of [['.leaflet-control-layers-base', 'Mapas base'], ['.leaflet-control-layers-overlays', 'Información y referencias']]) {
       const container = layerControl.getContainer().querySelector(selector);
@@ -90,19 +60,6 @@ export function createMap(config) {
   let raster, marker, selected = null;
   const fallbackBounds = [[-18.6, -81.5], [0.05, -68.5]];
   const fit = () => map.fitBounds(vectors.get('peru')?.layer.getBounds() || fallbackBounds, {padding: [25, 25]});
-  const FitControl = L.Control.extend({
-    options: {position: 'topright'},
-    onAdd() {
-      const container = L.DomUtil.create('div', 'map-fit-control leaflet-control');
-      const button = L.DomUtil.create('button', '', container);
-      button.type = 'button'; button.textContent = '⌖';
-      button.title = 'Ver todo el Perú'; button.setAttribute('aria-label', 'Ver todo el Perú');
-      L.DomEvent.disableClickPropagation(container);
-      L.DomEvent.on(button, 'click', fit);
-      return container;
-    },
-  });
-  new FitControl().addTo(map);
   fit();
 
   function vectorStyle(id) {
@@ -218,47 +175,46 @@ export function createMap(config) {
         fillColor: '#fff', fillOpacity: 1, weight: 2}).addTo(map);
       map.setView([lat, lon], 10);
     },
-    showValue(lat, lon, value, showHistory) {
+    showValue(lat, lon, {value, percentile_range: percentileRange}, showZone) {
       selected = {lat, lon};
       const node = document.createElement('div');
       const valueLabel = document.createElement('strong');
       valueLabel.textContent = value === null ? 'Sin datos' : `${Number(value).toFixed(3)} m³/m³`;
-      const link = document.createElement('a');
-      link.href = '#'; link.textContent = 'Mostrar gráfico';
-      const chart = document.createElement('div');
-      chart.className = 'history-chart popup-history'; chart.hidden = true;
-      chart.setAttribute('aria-live', 'polite');
-      node.append(valueLabel, link, chart);
-      const maxWidth = Math.max(115, Math.min(380, map.getSize().x - 54));
-      const popup = L.popup({className: 'value-popup', closeButton: false, autoPan: true,
-        maxWidth})
+      if (percentileRange) {
+        const interval = document.createElement('strong');
+        interval.textContent = `P${percentileRange[0]}–P${percentileRange[1]}`;
+        node.append(interval);
+        valueLabel.className = 'percentile-point-value';
+      }
+      node.append(valueLabel);
+      if (showZone) {
+        const link = document.createElement('a');
+        link.href = '#';
+        link.textContent = 'Mostrar gráfico del área';
+        link.addEventListener('click', event => { event.preventDefault(); showZone(); });
+        node.append(link);
+      }
+      L.popup({className: 'value-popup', closeButton: false, autoPan: true})
         .setLatLng([lat, lon]).setContent(node).openOn(map);
-      link.addEventListener('click', async event => {
-        event.preventDefault();
-        chart.style.width = `${Math.min(maxWidth, 360)}px`;
-        link.hidden = true; chart.hidden = false;
-        chart.textContent = 'Cargando gráfico…'; popup.update();
-        try {
-          await showHistory(chart, () => popup.isOpen());
-        } catch (error) {
-          if (!popup.isOpen() || error.name === 'AbortError') return;
-          chart.textContent = 'No se pudo cargar el gráfico.'; link.hidden = false;
-        }
-        if (popup.isOpen()) popup.update();
-      });
     },
-    openZonePopup(latlng, name) {
+    openHistoryPopup(latlng, name, details = []) {
       const node = document.createElement('div');
       const title = document.createElement('strong');
       title.className = 'history-name';
       title.textContent = name;
+      const metadata = document.createElement('div');
+      metadata.className = 'history-details';
+      for (const detail of details) {
+        const item = document.createElement('p');
+        item.textContent = detail;
+        metadata.append(item);
+      }
       const chart = document.createElement('div');
       chart.className = 'history-chart popup-history';
       chart.setAttribute('aria-live', 'polite');
-      chart.textContent = 'Cargando gráfico de los últimos 30 días…';
-      const maxWidth = Math.max(115, Math.min(360, map.getSize().x - 54));
-      chart.style.width = `${maxWidth}px`;
-      node.append(title, chart);
+      const maxWidth = Math.max(115, Math.min(410, map.getSize().x - 54));
+      node.style.width = `${maxWidth}px`;
+      node.append(title, metadata, chart);
       const popup = L.popup({maxWidth, autoPan: true})
         .setLatLng(latlng).setContent(node).openOn(map);
       return {popup, chart};

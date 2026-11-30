@@ -1,9 +1,12 @@
 """Consulta del píxel fuente, independiente de colores y reproyección visual."""
 import math
+import numpy as np
 import rasterio
 from rasterio.warp import transform
 from rasterio.windows import Window
 from ..core.catalog import raster
+from ..core.palettes import PALETTES, percentile_class
+from .tiles import percentile_thresholds
 
 
 def validate_point(lat, lon):
@@ -11,7 +14,7 @@ def validate_point(lat, lon):
         raise ValueError('Latitud o longitud fuera de rango')
 
 
-def query_point(layer, day, lat, lon):
+def query_point(layer, day, lat, lon, percentiles=False):
     validate_point(lat, lon)
     path, meta = raster(layer, day)
     result = {'layer': layer, 'date': day, 'lat': lat, 'lon': lon,
@@ -20,7 +23,11 @@ def query_point(layer, day, lat, lon):
     sample = sample_point(path, lat, lon)
     if sample is not None:
         value, row, col = sample
-        result.update(value=value, status='ok', row=row, col=col)
+        result.update(value=round(value, 6), status='ok', row=row, col=col)
+        if percentiles:
+            thresholds = percentile_thresholds(str(path), path.stat().st_mtime_ns)
+            index = int(percentile_class(np.float32(value), thresholds))
+            result['percentile_range'] = PALETTES['percentiles']['breaks'][index:index + 2]
     return result
 
 
@@ -34,5 +41,5 @@ def sample_point(path, lat, lon):
             return None
         value = src.read(1, window=Window(col, row, 1, 1), masked=True)[0, 0]
         if not getattr(value, 'mask', False) and math.isfinite(float(value)):
-            return round(float(value), 6), row, col
+            return float(value), row, col
     return None

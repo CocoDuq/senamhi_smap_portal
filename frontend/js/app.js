@@ -3,8 +3,10 @@ import {createMap} from './map.js';
 import {element, options, drawLegend, automaticMaximum, status, bindUnitInterval, styleIsValid} from './controls.js';
 import {initTheme} from './theme.js';
 import {drawHistory} from './history-chart.js';
+import {temporalAnalysis} from './temporal.js';
 
 let config, view, layers = [], current, activePointRequest;
+let temporal;
 let pointSequence = 0;
 let zonePopup;
 let rangeKey;
@@ -25,7 +27,7 @@ const zoneSeries = [
   {key: 'max', label: 'Máximo'}, {key: 'median', label: 'Mediana'},
 ];
 
-async function inspect(lat, lon, center = false) {
+async function inspect(lat, lon, center = false, zone) {
   if (!current || !day()) return status('Selecciona un producto y una fecha.', true);
   const sequence = ++pointSequence;
   activePointRequest?.abort(); activePointRequest = new AbortController();
@@ -35,12 +37,9 @@ async function inspect(lat, lon, center = false) {
   if (center) view.locate(lat, lon);
   status('Consultando el píxel…');
   try {
-    const result = await request(pointURL(layer, day(), lat, lon), {signal});
+    const result = await request(pointURL(layer, day(), lat, lon, style.palette), {signal});
     if (sequence !== pointSequence) return;
-    view.showValue(lat, lon, result.value, async (chart, isOpen) => {
-      const rows = await request('/api/history/point?' + new URLSearchParams({layer, lat, lon}), {signal});
-      if (isOpen()) drawHistory(chart, rows, [{key: 'value', label: 'Humedad diaria'}]);
-    });
+    view.showValue(lat, lon, result, zone && (() => openZoneHistory(zone)));
     status(result.value === null ? 'Sin datos válidos en esta ubicación para la fecha seleccionada.' : '');
   } catch (error) {
     if (error.name !== 'AbortError' && sequence === pointSequence) status(error.message, true);
@@ -83,7 +82,9 @@ function showDay() {
 }
 
 function chooseLayer(preferredDate) {
+  const previousLayer = current?.id;
   current = layers.find(item => item.id === element('layer').value);
+  temporal.update(current?.dates || [], current?.id === previousLayer);
   if (!current) {
     element('date').replaceChildren(); element('date').disabled = true;
     element('previous').disabled = element('next').disabled = true;
@@ -94,7 +95,8 @@ function chooseLayer(preferredDate) {
   const detail = product(current);
   element('product-description').textContent = detail.description || current.description || 'Descripción del producto pendiente de definir.';
   element('product-adjustment').textContent = detail.adjustment || '';
-  options(element('date'), current.dates.map(value => ({value, label: dateLabel(value)})), preferredDate || current.dates.at(-1));
+  const selectedDate = current.dates.includes(preferredDate) ? preferredDate : current.dates.at(-1);
+  options(element('date'), current.dates.map(value => ({value, label: dateLabel(value)})), selectedDate);
   showDay();
 }
 
@@ -156,12 +158,14 @@ async function loadBoundarySearch({id, path, title, prompt, plural}) {
 }
 
 async function openZoneHistory({id, index, latlng}) {
-  const select = element(id);
-  select.value = String(index);
-  view.selectBoundary(id, index, false);
+  const {start, end, error} = temporal.range();
   resetPointSearch();
   if (!current) return status('Selecciona un producto para consultar el historial.', true);
-  const {popup, chart} = view.openZonePopup(latlng, select.selectedOptions[0].textContent);
+  const name = element(id).selectedOptions[0].textContent;
+  const {popup, chart} = view.openHistoryPopup(latlng, name, error ? [] : [productLabel(current), `${start} a ${end}`]);
+  chart.textContent = error ? 'Configura el periodo en Análisis temporal.' : 'Cargando gráfico…';
+  popup.update();
+  if (error) return;
   const controller = new AbortController();
   const {signal} = controller;
   zonePopup = {id, popup};
@@ -170,7 +174,7 @@ async function openZoneHistory({id, index, latlng}) {
     if (zonePopup?.popup === popup) zonePopup = undefined;
   });
   try {
-    const params = new URLSearchParams({layer: current.id, kind: id, index});
+    const params = new URLSearchParams({layer: current.id, kind: id, index, start, end});
     const rows = await request('/api/history/zone?' + params, {signal});
     if (!signal.aborted) drawHistory(chart, rows, zoneSeries);
   } catch {
@@ -189,6 +193,7 @@ function resetPointSearch() {
 async function start() {
   initTheme();
   config = await request('/api/config'); view = createMap(config);
+  temporal = temporalAnalysis(view, () => current && {id: current.id, label: productLabel(current)}, resetPointSearch);
   for (const id of ['minimum', 'maximum']) bindUnitInterval(element(id));
   for (const radio of document.querySelectorAll('[name="appearance-mode"]')) {
     radio.addEventListener('change', () => {
@@ -251,11 +256,19 @@ async function start() {
     element(search.id).value = '';
     if (zonePopup?.id === search.id) zonePopup.popup.close();
   });
-  view.map.on('boundaryselect', openZoneHistory);
-  view.map.on('click', event => inspect(event.latlng.lat, event.latlng.lng));
+  view.map.on('boundaryselect', event => {
+    const {id, index, latlng} = event;
+    if (temporal.select(latlng)) return;
+    element(id).value = String(index);
+    view.selectBoundary(id, index, false);
+    inspect(latlng.lat, latlng.lng, false, event);
+  });
+  view.map.on('click', ({latlng}) => {
+    if (!temporal.select(latlng)) inspect(latlng.lat, latlng.lng);
+  });
   element('refresh').addEventListener('click', () => loadCatalog().catch(error => status(error.message, true)));
   document.addEventListener('raster-error', () => status('No se pudo dibujar el ráster. Revisa la conexión y el registro de Python.', true));
-  document.addEventListener('basemap-error', () => status('El mapa base no respondió. Puedes elegir otro desde el control de capas.', true));
+  document.addEventListener('basemap-error', () => status('El mapa base no respondió. Puedes elegir otro desde Apariencia del mapa.', true));
   await loadCatalog();
   await Promise.all(boundarySearches.map(loadBoundarySearch));
 }

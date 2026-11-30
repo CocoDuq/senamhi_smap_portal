@@ -21,6 +21,13 @@ PALETTES = {
 }
 
 
+def percentile_class(values, thresholds):
+    left = np.searchsorted(thresholds, values, side='left')
+    right = np.searchsorted(thresholds, values, side='right')
+    # Un valor repetido en varios cortes conserva una sola clase intermedia.
+    return np.where(right - left > 1, (left + right) // 2, right)
+
+
 def colorize(values, palette, vmin, vmax, thresholds=None):
     if palette not in PALETTES or not np.isfinite([vmin, vmax]).all() or vmin >= vmax:
         raise ValueError('Paleta o límites de escala inválidos')
@@ -29,10 +36,7 @@ def colorize(values, palette, vmin, vmax, thresholds=None):
                        for c in definition['colors']], dtype='uint8')
     valid = np.isfinite(values)
     if thresholds is not None:
-        left = np.searchsorted(thresholds, values, side='left')
-        right = np.searchsorted(thresholds, values, side='right')
-        # Un valor repetido en varios cortes conserva una sola clase intermedia.
-        classes = np.where(right - left > 1, (left + right) // 2, right)
+        classes = percentile_class(values, thresholds)
         return np.concatenate([colors[classes], (valid * 255).astype('uint8')[..., None]], axis=-1)
     scaled = np.clip(np.nan_to_num((values-vmin)/(vmax-vmin)), 0, 1)
     rgb = np.stack([np.interp(scaled, np.linspace(0, 1, len(colors)), colors[:, i])

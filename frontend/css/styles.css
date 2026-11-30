@@ -31,6 +31,7 @@
 .history-legend{display:flex;flex-wrap:wrap;gap:4px 10px;list-style:none;padding:0;margin:4px 0 0}.history-legend li::before{content:'';display:inline-block;width:8px;height:8px;margin-right:4px;background:var(--series);border-radius:50%}
 .value-popup .leaflet-popup-content a{display:block;margin-top:4px;color:var(--accent);text-decoration:underline}.value-popup .leaflet-popup-content a[hidden]{display:none}
 .popup-history{margin-top:7px}
+.percentile-point-value{display:block;font-weight:400}
 .viewer-page .platform-meaning strong{color:var(--brand)}
 @media(min-width:1800px){:root{--panel-width:280px}.panel{padding-left:19px;padding-right:19px}}
 @media(max-width:1100px){.topbar{gap:15px;padding:12px 16px}.institutional-logos{gap:10px}.logo-minam{width:120px}.logo-senamhi{width:79px}.platform-meaning{font-size:11px}.header-actions{gap:10px}.platform-name h1,.athena-wordmark{font-size:18px}}
@@ -45,3 +46,17 @@
 .leaflet-control-layers-expanded{padding-top:38px;min-width:225px}
 .leaflet-control-layers-expanded .leaflet-control-layers-toggle{display:block;position:absolute;top:5px;right:5px;background-image:none;font-size:23px;line-height:30px;text-align:center;color:var(--ink);text-decoration:none}
 [data-theme=dark] .leaflet-control-layers-expanded .leaflet-control-layers-toggle{filter:none}
+
+.panel > summary,.panel-subsection > summary{cursor:pointer;font-weight:700;color:var(--ink)}
+.panel > summary{font-size:12px}.panel[open] > summary{margin-bottom:15px}
+.panel-subsection{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+.panel-subsection > summary{font-size:11px}.panel-subsection[open] > summary{margin-bottom:10px}
+#coordinates-form{margin-top:14px}#temporal-status:empty{display:none}
+#temporal-section input[type=date]{width:100%;min-width:0;height:34px;padding:5px;color:var(--ink);background:var(--input);border:1px solid var(--line);border-radius:3px;font-size:12px}
+.selecting-temporal-point,.selecting-temporal-point .leaflet-interactive{cursor:crosshair}
+#sidebar-layers .leaflet-control-layers{float:none;min-width:0;max-width:none;max-height:none;margin:0;padding:8px;box-shadow:none!important}
+#sidebar-layers .leaflet-control-layers-toggle{display:none}
+.history-details{font-size:11px;color:var(--muted)}.leaflet-popup .history-details p{margin:2px 0}
+.history-progress{display:grid;gap:7px}.history-progress progress{width:100%;accent-color:var(--brand)}
+.history-reading{display:block;min-height:1.25em;margin-top:6px}.history-chart circle:focus{stroke:var(--ink);stroke-width:2}
+@media(max-width:700px){.sidebar{display:block}.panel:nth-child(2){border-right:0;border-bottom:1px solid var(--line)}}

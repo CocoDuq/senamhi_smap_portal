@@ -4,6 +4,8 @@ export async function request(path, options = {}) {
   if (!response.ok) throw new Error(payload.error || `Error HTTP ${response.status}`);
   return payload;
 }
-export function pointURL(layer, date, lat, lon) {
-  return '/api/point?' + new URLSearchParams({layer, date, lat, lon});
+export function pointURL(layer, date, lat, lon, mode) {
+  const params = new URLSearchParams({layer, date, lat, lon});
+  if (mode === 'percentiles') params.set('mode', mode);
+  return '/api/point?' + params;
 }
