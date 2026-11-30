@@ -2,10 +2,11 @@ import {request, pointURL} from './api.js';
 import {createMap} from './map.js';
 import {element, options, drawLegend, paletteGradient, status, bindUnitInterval, styleIsValid} from './controls.js';
 import {initTheme} from './theme.js';
+import {drawHistory} from './history-chart.js';
 
 let config, view, layers = [], current, activePointRequest;
 let pointSequence = 0;
-let timelapseTimer;
+let zoneSelection, zoneRequest;
 const visiblePalettes = ['cividis', 'magma', 'mako', 'turbo', 'viridis'];
 const defaultPalette = 'viridis';
 let style = {palette: defaultPalette, min: 0, max: 1, opacity: 0.85};
@@ -18,20 +19,29 @@ const boundarySearches = [
   {id: 'department', path: '/api/departments/map', title: 'Límites departamentales',
     prompt: 'Selecciona un departamento', plural: 'departamentos'},
   {id: 'basin', path: '/api/basins/map', title: 'Límites hidrográficos',
-    prompt: 'Selecciona una unidad hidrográfica', plural: 'unidades hidrográficas', visible: true},
+    prompt: 'Selecciona una unidad hidrográfica', plural: 'unidades hidrográficas'},
+];
+const zoneSeries = [
+  {key: 'mean', label: 'Promedio'}, {key: 'min', label: 'Mínimo'},
+  {key: 'max', label: 'Máximo'}, {key: 'median', label: 'Mediana'},
 ];
 
 async function inspect(lat, lon, center = false) {
   if (!current || !day()) return status('Selecciona un producto y una fecha.', true);
   const sequence = ++pointSequence;
   activePointRequest?.abort(); activePointRequest = new AbortController();
+  const {signal} = activePointRequest;
+  const layer = current.id;
   view.closePopup();
   if (center) view.locate(lat, lon);
   status('Consultando el píxel…');
   try {
-    const result = await request(pointURL(current.id, day(), lat, lon), {signal: activePointRequest.signal});
+    const result = await request(pointURL(layer, day(), lat, lon), {signal});
     if (sequence !== pointSequence) return;
-    view.showValue(lat, lon, result.value);
+    view.showValue(lat, lon, result.value, async (chart, isOpen) => {
+      const rows = await request('/api/history/point?' + new URLSearchParams({layer, lat, lon}), {signal});
+      if (isOpen()) drawHistory(chart, rows, [{key: 'value', label: 'Humedad diaria'}]);
+    });
     status(result.value === null ? 'Sin datos válidos en esta ubicación para la fecha seleccionada.' : '');
   } catch (error) {
     if (error.name !== 'AbortError' && sequence === pointSequence) status(error.message, true);
@@ -62,56 +72,10 @@ function showDay() {
   if (selected) inspect(selected.lat, selected.lon);
 }
 
-function stopTimelapse() {
-  clearInterval(timelapseTimer);
-  timelapseTimer = undefined;
-  element('timelapse-toggle').textContent = 'Reproducir';
-}
-
-function validateTimelapse() {
-  const start = element('timelapse-start').value, end = element('timelapse-end').value;
-  element('timelapse-toggle').disabled = !start || !end || start >= end;
-  element('timelapse-status').textContent = start && end && start >= end
-    ? 'Selecciona una fecha de fin posterior a la de inicio.' : '';
-}
-
-function setTimelapseDates(dates, keepRange) {
-  stopTimelapse();
-  const choices = dates.map(value => ({value, label: dateLabel(value)}));
-  for (const [id, fallback] of [['timelapse-start', dates[0]], ['timelapse-end', dates.at(-1)]]) {
-    const select = element(id);
-    options(select, choices, keepRange && dates.includes(select.value) ? select.value : fallback);
-    select.disabled = dates.length < 2;
-  }
-  validateTimelapse();
-  if (dates.length < 2) element('timelapse-status').textContent = 'Se necesitan dos fechas disponibles para reproducir.';
-}
-
-function toggleTimelapse() {
-  if (timelapseTimer !== undefined) return stopTimelapse();
-  const start = element('timelapse-start').value, end = element('timelapse-end').value;
-  const frames = current.dates.filter(date => date >= start && date <= end);
-  let frame = 0, shownAt;
-  function renderFrame() {
-    element('date').value = frames[frame];
-    showDay();
-    shownAt = performance.now();
-  }
-  renderFrame();
-  element('timelapse-toggle').textContent = 'Detener';
-  timelapseTimer = setInterval(() => {
-    const elapsed = performance.now() - shownAt;
-    if (elapsed < 850 || (view.rasterLoading() && elapsed < 8000)) return;
-    if (frame === frames.length - 1) return stopTimelapse();
-    frame++;
-    renderFrame();
-  }, 150);
-}
-
 function chooseLayer(preferredDate, resetStyle = true) {
   current = layers.find(item => item.id === element('layer').value);
-  setTimelapseDates(current?.dates || [], !resetStyle);
   if (!current) {
+    clearZoneHistory();
     element('date').replaceChildren(); element('date').disabled = true;
     element('previous').disabled = element('next').disabled = true;
     element('product-description').textContent = 'No hay productos publicados.';
@@ -132,6 +96,7 @@ function chooseLayer(preferredDate, resetStyle = true) {
     for (const id of ['minimum', 'maximum']) element(id).dispatchEvent(new Event('athena:range-reset'));
   }
   styleIsValid(); showDay();
+  if (zoneSelection) loadZoneHistory();
 }
 
 async function loadCatalog() {
@@ -161,10 +126,10 @@ async function loadCatalog() {
   }
 }
 
-async function loadBoundarySearch({id, path, title, prompt, plural, visible}) {
+async function loadBoundarySearch({id, path, title, prompt, plural}) {
   const select = element(id);
   try {
-    const units = view.setBoundaries(id, title, await request(path, {cache: 'default'}), visible);
+    const units = view.setBoundaries(id, title, await request(path, {cache: 'default'}));
     units.sort((a, b) => a.name.localeCompare(b.name, 'es-PE', {numeric: true}));
     const totals = new Map();
     const occurrences = new Map();
@@ -178,13 +143,49 @@ async function loadBoundarySearch({id, path, title, prompt, plural, visible}) {
     select.disabled = !items.length;
     if (!items.length) element(`${id}-status`).textContent = `No hay ${plural} para mostrar.`;
     select.addEventListener('change', () => {
-      if (!select.value) return view.clearBoundary();
-      resetPointSearch();
-      view.fitBoundary(id, Number(select.value));
+      if (!select.value) {
+        if (zoneSelection?.id === id) { view.clearBoundary(); clearZoneHistory(); }
+        return;
+      }
+      selectZone(id, Number(select.value));
     });
   } catch {
     options(select, [], '');
     element(`${id}-status`).textContent = `No se pudieron cargar los datos de ${plural}.`;
+  }
+}
+
+function clearZoneHistory() {
+  zoneRequest?.abort();
+  zoneSelection = undefined;
+  element('zone-history').hidden = true;
+}
+
+function selectZone(id, index) {
+  const select = element(id);
+  select.value = String(index);
+  view.fitBoundary(id, index);
+  resetPointSearch();
+  if (!current) return status('Selecciona un producto para consultar el historial.', true);
+  zoneSelection = {id, index, name: select.selectedOptions[0].textContent};
+  loadZoneHistory();
+}
+
+async function loadZoneHistory() {
+  zoneRequest?.abort();
+  const {signal} = zoneRequest = new AbortController();
+  const {id, index, name} = zoneSelection;
+  const section = element('zone-history'), chart = element('zone-history-chart');
+  element('zone-history-name').textContent = name;
+  chart.textContent = 'Cargando gráfico…';
+  section.hidden = false;
+  if (window.matchMedia('(min-width: 701px)').matches) section.scrollIntoView({block: 'nearest'});
+  try {
+    const params = new URLSearchParams({layer: current.id, kind: id, index});
+    const rows = await request('/api/history/zone?' + params, {signal});
+    if (!signal.aborted) drawHistory(chart, rows, zoneSeries);
+  } catch {
+    if (!signal.aborted) chart.textContent = 'No se pudo cargar el historial del área seleccionada.';
   }
 }
 
@@ -211,16 +212,12 @@ async function start() {
     document.documentElement.style.setProperty('--header-height', `${entry.target.getBoundingClientRect().height}px`);
   }).observe(document.querySelector('.topbar'));
   element('layer').addEventListener('change', () => chooseLayer());
-  element('date').addEventListener('change', () => { stopTimelapse(); showDay(); });
-  for (const id of ['timelapse-start', 'timelapse-end']) element(id).addEventListener('change', () => {
-    stopTimelapse(); validateTimelapse();
-  });
-  element('timelapse-toggle').addEventListener('click', toggleTimelapse);
+  element('date').addEventListener('change', showDay);
   for (const [id, step] of [['previous', -1], ['next', 1]]) element(id).addEventListener('click', () => {
     if (!current) return;
     const index = current.dates.indexOf(day()) + step;
     if (index >= 0 && index < current.dates.length) {
-      stopTimelapse(); element('date').value = current.dates[index]; showDay();
+      element('date').value = current.dates[index]; showDay();
     }
   });
   element('style-form').addEventListener('submit', event => {
@@ -242,13 +239,17 @@ async function start() {
   element('national-view').addEventListener('click', () => {
     for (const {id} of boundarySearches) element(id).value = '';
     view.clearBoundary();
+    clearZoneHistory();
     resetPointSearch();
     view.fit();
   });
   view.map.on('overlayremove', ({name}) => {
     const search = boundarySearches.find(item => item.title === name);
-    if (search) element(search.id).value = '';
+    if (!search) return;
+    element(search.id).value = '';
+    if (zoneSelection?.id === search.id) clearZoneHistory();
   });
+  view.map.on('boundaryselect', ({id, index}) => selectZone(id, index));
   view.map.on('click', event => inspect(event.latlng.lat, event.latlng.lng));
   element('refresh').addEventListener('click', () => loadCatalog().catch(error => status(error.message, true)));
   document.addEventListener('raster-error', () => status('No se pudo dibujar el ráster. Revisa la conexión y el registro de Python.', true));

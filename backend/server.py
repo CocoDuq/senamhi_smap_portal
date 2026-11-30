@@ -15,6 +15,7 @@ from .core import catalog
 from .core.config import FRONTEND, HOST, PORT, TIMEZONE, ROOT, data_path
 from .core.palettes import PALETTES
 from .services.point import query_point
+from .services.history import BOUNDARY_FILES, point_history, zone_history
 from .services.tiles import render as render_tile
 from .modules.registry import load_modules
 
@@ -115,11 +116,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({'layers': catalog.layers(), 'vectors': vectors})
         if path == '/api/point':
             return self.json(query_point(params['layer'], params['date'], float(params['lat']), float(params['lon'])))
+        if path == '/api/history/point':
+            return self.json(point_history(params['layer'], float(params['lat']), float(params['lon'])))
+        if path == '/api/history/zone':
+            return self.json(zone_history(params['layer'], params['kind'], int(params['index'])))
         if path == '/api/basins':
             file = data_path('vectors/cuencas.geojson')
             return self.json(basin_index(file, file.stat().st_mtime_ns))
         if path in ('/api/basins/map', '/api/departments/map'):
-            filename = 'cuencas.geojson' if path == '/api/basins/map' else 'limite_departamentos.geojson'
+            filename = BOUNDARY_FILES['basin' if path == '/api/basins/map' else 'department']
             file = data_path(f'vectors/{filename}')
             revision = file.stat().st_mtime_ns
             return self.respond(compressed_vector(file, revision), 'application/geo+json; charset=utf-8',

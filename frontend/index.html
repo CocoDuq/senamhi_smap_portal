@@ -44,15 +44,6 @@
           <button type="button" id="next" class="icon-button" title="Fecha siguiente" aria-label="Fecha siguiente" disabled>›</button>
         </div>
         <p id="date-info" class="hint">Día calendario de Perú · UTC−5.</p>
-        <fieldset class="timelapse">
-          <legend>Timelapse</legend>
-          <div class="two-columns">
-            <div><label for="timelapse-start">Fecha de inicio</label><select id="timelapse-start" disabled></select></div>
-            <div><label for="timelapse-end">Fecha de fin</label><select id="timelapse-end" disabled></select></div>
-          </div>
-          <button type="button" id="timelapse-toggle" class="outline-button" aria-describedby="timelapse-status" disabled>Reproducir</button>
-          <p id="timelapse-status" class="hint" role="status"></p>
-        </fieldset>
         <button type="button" id="refresh" class="outline-button"><span class="refresh-icon" aria-hidden="true">↻</span> Actualizar catálogo</button>
       </section>
       <section class="panel" aria-labelledby="appearance-section-title">
@@ -96,6 +87,11 @@
           <p class="hint">WGS84 en grados decimales.</p>
           <button type="submit" class="outline-button">Localizar y consultar</button>
         </form>
+      </section>
+      <section id="zone-history" class="panel" aria-labelledby="zone-history-title" hidden>
+        <h2 id="zone-history-title">Humedad del suelo · últimos 30 días</h2>
+        <p id="zone-history-name" class="history-name"></p>
+        <div id="zone-history-chart" class="history-chart" aria-live="polite"></div>
       </section>
     </aside>
     <section class="map-panel" aria-label="Visor nacional de humedad del suelo">

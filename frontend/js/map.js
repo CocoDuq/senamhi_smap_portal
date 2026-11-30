@@ -113,7 +113,7 @@ export function createMap(config) {
   function boundaryStyle(highlighted = false) {
     const dark = getTheme() === 'dark';
     return {color: highlighted ? (dark ? '#ffcc20' : '#0049b9') : (dark ? '#d3dae6' : '#33445e'),
-      weight: highlighted ? 2.5 : 1, opacity: highlighted ? 1 : 0.85, fill: false};
+      weight: highlighted ? 2.5 : 1, opacity: highlighted ? 1 : 0.85, fill: true, fillOpacity: 0};
   }
   function clearBoundary() {
     highlightedBoundary?.layer.setStyle(boundaryStyle());
@@ -145,22 +145,24 @@ export function createMap(config) {
   return {
     map, fit,
     clearBoundary,
-    setBoundaries(id, title, geojson, visible) {
+    setBoundaries(id, title, geojson) {
       const items = [];
       const features = [];
+      const indices = new Map(geojson.features.map((feature, index) => [feature, index]));
       const overlay = L.geoJSON(geojson, {
-        renderer: L.canvas({pane: 'referencePane'}), interactive: false,
+        renderer: L.canvas({pane: 'referencePane'}), bubblingMouseEvents: false,
         style: () => boundaryStyle(),
         onEachFeature(feature, layer) {
           const name = feature.properties?.Nombre?.trim();
           if (name && layer.getBounds().isValid()) {
-            items.push({name, index: features.length});
-            features.push(layer);
+            const index = indices.get(feature);
+            items.push({name, index});
+            features[index] = layer;
+            layer.on('click', () => map.fire('boundaryselect', {id, index}));
           }
         },
       });
       boundaries.set(id, {overlay, features});
-      if (visible && ![...boundaries.values()].some(entry => map.hasLayer(entry.overlay))) overlay.addTo(map);
       layerControl.addOverlay(overlay, title);
       sectionHeadings();
       return items;
@@ -181,7 +183,6 @@ export function createMap(config) {
     },
     closePopup() { map.closePopup(); },
     clearRaster() { rasterGroup.clearLayers(); raster = null; },
-    rasterLoading() { return map.hasLayer(rasterGroup) && Boolean(raster?.isLoading()); },
     setRaster(layer, date, style, revision) {
       rasterGroup.clearLayers();
       const query = new URLSearchParams({palette: style.palette, min: style.min, max: style.max, revision});
@@ -217,12 +218,34 @@ export function createMap(config) {
         fillColor: '#fff', fillOpacity: 1, weight: 2}).addTo(map);
       map.setView([lat, lon], 10);
     },
-    showValue(lat, lon, value) {
+    showValue(lat, lon, value, showHistory) {
       selected = {lat, lon};
-      const node = document.createElement('span');
-      node.textContent = value === null ? 'Sin datos' : `${Number(value).toFixed(3)} m³/m³`;
-      L.popup({className: 'value-popup', closeButton: false, autoPan: true})
+      const node = document.createElement('div');
+      const valueLabel = document.createElement('strong');
+      valueLabel.textContent = value === null ? 'Sin datos' : `${Number(value).toFixed(3)} m³/m³`;
+      const link = document.createElement('a');
+      link.href = '#'; link.textContent = 'Mostrar gráfico';
+      const chart = document.createElement('div');
+      chart.className = 'history-chart pixel-history'; chart.hidden = true;
+      chart.setAttribute('aria-live', 'polite');
+      node.append(valueLabel, link, chart);
+      const maxWidth = Math.max(115, Math.min(380, map.getSize().x - 54));
+      const popup = L.popup({className: 'value-popup', closeButton: false, autoPan: true,
+        maxWidth})
         .setLatLng([lat, lon]).setContent(node).openOn(map);
+      link.addEventListener('click', async event => {
+        event.preventDefault();
+        chart.style.width = `${Math.min(maxWidth, 360)}px`;
+        link.hidden = true; chart.hidden = false;
+        chart.textContent = 'Cargando gráfico…'; popup.update();
+        try {
+          await showHistory(chart, () => popup.isOpen());
+        } catch (error) {
+          if (!popup.isOpen() || error.name === 'AbortError') return;
+          chart.textContent = 'No se pudo cargar el gráfico.'; link.hidden = false;
+        }
+        if (popup.isOpen()) popup.update();
+      });
     },
     getSelected() { return selected; },
   };
