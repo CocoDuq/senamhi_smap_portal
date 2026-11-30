@@ -181,6 +181,7 @@ export function createMap(config) {
     },
     closePopup() { map.closePopup(); },
     clearRaster() { rasterGroup.clearLayers(); raster = null; },
+    rasterLoading() { return map.hasLayer(rasterGroup) && Boolean(raster?.isLoading()); },
     setRaster(layer, date, style, revision) {
       rasterGroup.clearLayers();
       const query = new URLSearchParams({palette: style.palette, min: style.min, max: style.max, revision});

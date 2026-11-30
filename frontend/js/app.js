@@ -5,6 +5,7 @@ import {initTheme} from './theme.js';
 
 let config, view, layers = [], current, activePointRequest;
 let pointSequence = 0;
+let timelapseTimer;
 const visiblePalettes = ['cividis', 'magma', 'mako', 'turbo', 'viridis'];
 const defaultPalette = 'viridis';
 let style = {palette: defaultPalette, min: 0, max: 1, opacity: 0.85};
@@ -61,8 +62,55 @@ function showDay() {
   if (selected) inspect(selected.lat, selected.lon);
 }
 
+function stopTimelapse() {
+  clearInterval(timelapseTimer);
+  timelapseTimer = undefined;
+  element('timelapse-toggle').textContent = 'Reproducir';
+}
+
+function validateTimelapse() {
+  const start = element('timelapse-start').value, end = element('timelapse-end').value;
+  element('timelapse-toggle').disabled = !start || !end || start >= end;
+  element('timelapse-status').textContent = start && end && start >= end
+    ? 'Selecciona una fecha de fin posterior a la de inicio.' : '';
+}
+
+function setTimelapseDates(dates, keepRange) {
+  stopTimelapse();
+  const choices = dates.map(value => ({value, label: dateLabel(value)}));
+  for (const [id, fallback] of [['timelapse-start', dates[0]], ['timelapse-end', dates.at(-1)]]) {
+    const select = element(id);
+    options(select, choices, keepRange && dates.includes(select.value) ? select.value : fallback);
+    select.disabled = dates.length < 2;
+  }
+  validateTimelapse();
+  if (dates.length < 2) element('timelapse-status').textContent = 'Se necesitan dos fechas disponibles para reproducir.';
+}
+
+function toggleTimelapse() {
+  if (timelapseTimer !== undefined) return stopTimelapse();
+  const start = element('timelapse-start').value, end = element('timelapse-end').value;
+  const frames = current.dates.filter(date => date >= start && date <= end);
+  let frame = 0, shownAt;
+  function renderFrame() {
+    element('date').value = frames[frame];
+    showDay();
+    shownAt = performance.now();
+  }
+  renderFrame();
+  element('timelapse-toggle').textContent = 'Detener';
+  timelapseTimer = setInterval(() => {
+    const elapsed = performance.now() - shownAt;
+    if (elapsed < 850 || (view.rasterLoading() && elapsed < 8000)) return;
+    if (frame === frames.length - 1) return stopTimelapse();
+    frame++;
+    renderFrame();
+  }, 150);
+}
+
 function chooseLayer(preferredDate, resetStyle = true) {
   current = layers.find(item => item.id === element('layer').value);
+  setTimelapseDates(current?.dates || [], !resetStyle);
   if (!current) {
     element('date').replaceChildren(); element('date').disabled = true;
     element('previous').disabled = element('next').disabled = true;
@@ -163,11 +211,17 @@ async function start() {
     document.documentElement.style.setProperty('--header-height', `${entry.target.getBoundingClientRect().height}px`);
   }).observe(document.querySelector('.topbar'));
   element('layer').addEventListener('change', () => chooseLayer());
-  element('date').addEventListener('change', showDay);
+  element('date').addEventListener('change', () => { stopTimelapse(); showDay(); });
+  for (const id of ['timelapse-start', 'timelapse-end']) element(id).addEventListener('change', () => {
+    stopTimelapse(); validateTimelapse();
+  });
+  element('timelapse-toggle').addEventListener('click', toggleTimelapse);
   for (const [id, step] of [['previous', -1], ['next', 1]]) element(id).addEventListener('click', () => {
     if (!current) return;
     const index = current.dates.indexOf(day()) + step;
-    if (index >= 0 && index < current.dates.length) { element('date').value = current.dates[index]; showDay(); }
+    if (index >= 0 && index < current.dates.length) {
+      stopTimelapse(); element('date').value = current.dates[index]; showDay();
+    }
   });
   element('style-form').addEventListener('submit', event => {
     event.preventDefault();

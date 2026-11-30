@@ -44,6 +44,15 @@
           <button type="button" id="next" class="icon-button" title="Fecha siguiente" aria-label="Fecha siguiente" disabled>›</button>
         </div>
         <p id="date-info" class="hint">Día calendario de Perú · UTC−5.</p>
+        <fieldset class="timelapse">
+          <legend>Timelapse</legend>
+          <div class="two-columns">
+            <div><label for="timelapse-start">Fecha de inicio</label><select id="timelapse-start" disabled></select></div>
+            <div><label for="timelapse-end">Fecha de fin</label><select id="timelapse-end" disabled></select></div>
+          </div>
+          <button type="button" id="timelapse-toggle" class="outline-button" aria-describedby="timelapse-status" disabled>Reproducir</button>
+          <p id="timelapse-status" class="hint" role="status"></p>
+        </fieldset>
         <button type="button" id="refresh" class="outline-button"><span class="refresh-icon" aria-hidden="true">↻</span> Actualizar catálogo</button>
       </section>
       <section class="panel" aria-labelledby="appearance-section-title">

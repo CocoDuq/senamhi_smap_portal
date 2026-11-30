@@ -4,6 +4,8 @@ from datetime import datetime, timedelta
 from tempfile import TemporaryDirectory
 from zoneinfo import ZoneInfo
 
+HISTORY_DAYS = 30
+
 
 def manage(*args):
     return subprocess.run([sys.executable, "manage.py", *args], check=True)
@@ -37,5 +39,5 @@ for days_ago in range(3, 8):
 else:
     raise SystemExit("No se pudo procesar ninguna fecha reciente de SMAP L4.")
 
-for days_ago in range(1, 8):
+for days_ago in range(1, HISTORY_DAYS):
     publish_day(latest - timedelta(days=days_ago))

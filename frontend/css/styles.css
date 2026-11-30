@@ -18,6 +18,8 @@
 .panel{padding-top:16px;padding-bottom:17px}
 @keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 .basin-search{margin:15px 0}
+.timelapse{min-width:0;margin:14px 0 0;padding:10px 0 0;border:0;border-top:1px solid var(--line)}
+.timelapse legend{padding-right:8px;font-size:11px;font-weight:700}.timelapse select{margin:0}.timelapse .hint:empty{display:none}
 .viewer-page .platform-meaning strong{color:var(--brand)}
 .palette-choice{display:grid;grid-template-columns:minmax(0,1fr) clamp(28px,18%,58px);align-items:center;gap:8px;margin-bottom:12px}
 .palette-choice select{margin:0}.palette-choice span{height:10px;border-radius:2px;border:1px solid var(--line)}
