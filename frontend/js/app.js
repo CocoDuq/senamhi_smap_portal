@@ -8,7 +8,7 @@ let config, view, layers = [], current, activePointRequest;
 let pointSequence = 0;
 let zonePopup;
 let rangeKey;
-let style = {palette: 'humedad', min: 0, max: 1, opacity: 0.85};
+let style = {palette: 'humedad_continua', min: 0, max: 1, opacity: 0.85};
 const knownVectors = new Map();
 const day = () => element('date').value;
 const dateLabel = value => new Intl.DateTimeFormat('es-PE', {day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'}).format(new Date(value + 'T12:00:00Z'));
@@ -61,8 +61,8 @@ function showDay() {
   if (rangeKey !== key) {
     rangeKey = key;
     style = {...style, min: 0, max: automaticMaximum(meta.max)};
-    element('minimum').value = style.min;
-    element('maximum').value = style.max;
+    element('minimum').value = style.min.toFixed(1);
+    element('maximum').value = style.max.toFixed(1);
     for (const id of ['minimum', 'maximum']) element(id).dispatchEvent(new Event('athena:range-reset'));
     styleIsValid();
   }
@@ -205,6 +205,10 @@ async function start() {
     event.preventDefault();
     if (!styleIsValid()) return;
     style = {...style, min: Number(element('minimum').value), max: Number(element('maximum').value), opacity: Number(element('opacity').value) / 100};
+    for (const [id, value] of [['minimum', style.min], ['maximum', style.max]]) {
+      element(id).value = value.toFixed(1);
+      element(id).dispatchEvent(new Event('athena:range-reset'));
+    }
     showDay();
   });
   element('opacity').addEventListener('input', event => {

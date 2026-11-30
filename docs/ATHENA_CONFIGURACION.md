@@ -46,7 +46,7 @@ Si el usuario consultaba la fecha más reciente, actualizar el catálogo avanza 
 
 ## Apariencia y validación
 
-El visor usa una escala fija de diez colores definidos en `backend/core/palettes.py`. Cada color cubre un intervalo de igual ancho en m³/m³. La leyenda marca las décimas dentro del rango mostrado.
+El visor usa un degradado continuo entre diez colores de referencia definidos en `backend/core/palettes.py`. La leyenda marca las décimas dentro del rango mostrado.
 
 El rango automático parte de cero y usa el máximo del ráster de la fecha mostrada, redondeado hacia arriba a la décima. El formulario permite ajustar los límites entre 0 y 1 m³/m³ y la opacidad. Al cambiar de fecha se recupera el rango automático.
 

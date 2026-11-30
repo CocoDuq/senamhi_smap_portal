@@ -15,7 +15,7 @@ El tema claro utiliza azul `#0049B9` y blanco; el oscuro utiliza superficies azu
 - Ver el ráster nacional por fecha y seleccionar un producto registrado.
 - Hacer clic y abrir un **map popup** con solo `0.321 m³/m³` o `Sin datos`.
 - Ingresar **latitud y longitud WGS84**, centrar el mapa y abrir el mismo popup.
-- Ajustar el mínimo, el máximo y la opacidad. El mapa y la leyenda comparten diez colores fijos.
+- Ajustar el mínimo, el máximo y la opacidad. El mapa y la leyenda comparten el mismo degradado.
 - Importar GeoTIFF procesados sin modificar el frontend.
 - Convertir Shapefile, GeoJSON y GeoPackage a GeoJSON de visualización.
 - Descargar límites por FTP/FTPS y registrarlos como capas.

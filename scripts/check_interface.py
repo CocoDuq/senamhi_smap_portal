@@ -90,7 +90,7 @@ def main():
                     page.fill('#maximum', '2')
                     assert page.locator('#maximum').input_value() == auto_max
                     page.fill('#minimum', '-0.1')
-                    assert page.locator('#minimum').input_value() == '0'
+                    assert page.locator('#minimum').input_value() == '0.0'
                     page.fill('#minimum', '0.8'); page.fill('#maximum', '0.4')
                     assert page.locator('#apply-style').is_disabled()
                     page.fill('#minimum', '0'); page.fill('#maximum', '1')

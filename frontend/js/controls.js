@@ -20,9 +20,7 @@ export function automaticMaximum(maximum) {
 export function drawLegend(config, style) {
   element('legend').hidden = false;
   const {colors} = config.palettes[style.palette];
-  const width = 100 / colors.length;
-  const stops = colors.map((color, i) => `${color} ${i * width}% ${(i + 1) * width}%`);
-  element('legend-gradient').style.background = `linear-gradient(90deg, ${stops.join(',')})`;
+  element('legend-gradient').style.background = `linear-gradient(90deg in srgb, ${colors.join(',')})`;
   const ticks = [];
   for (let tenth = Math.ceil(style.min * 10); tenth <= Math.floor(style.max * 10); tenth++) {
     const value = tenth / 10;
@@ -40,10 +38,12 @@ export function drawLegend(config, style) {
 export function styleIsValid() {
   const minimum = element('minimum'), maximum = element('maximum');
   const min = Number(minimum.value), max = Number(maximum.value);
-  const valid = minimum.value !== '' && maximum.value !== '' && Number.isFinite(min) && Number.isFinite(max) && 0 <= min && min < max && max <= 1;
+  const wrongStep = minimum.validity.stepMismatch || maximum.validity.stepMismatch;
+  const valid = minimum.validity.valid && maximum.validity.valid && min < max;
   element('apply-style').disabled = !valid;
   for (const field of [minimum, maximum]) field.setAttribute('aria-invalid', String(!valid));
-  element('style-error').textContent = valid ? '' : 'Se requiere 0 ≤ mínimo < máximo ≤ 1.';
+  element('style-error').textContent = valid ? '' : wrongStep
+    ? 'Usa valores en pasos de 0.1.' : 'Se requiere 0.0 ≤ mínimo < máximo ≤ 1.0.';
   return valid;
 }
 
@@ -61,8 +61,11 @@ export function bindUnitInterval(field) {
       element('style-error').textContent = 'Solo se permiten valores entre 0 y 1.';
       return;
     }
-    lastValid = field.value;
+    if (!field.validity.stepMismatch) lastValid = value.toFixed(1);
     styleIsValid();
+  });
+  field.addEventListener('blur', () => {
+    if (field.validity.valid) field.value = Number(field.value).toFixed(1);
   });
   // Los reinicios programáticos del formulario también actualizan el último valor aceptado.
   field.addEventListener('athena:range-reset', () => { lastValid = field.value; });
