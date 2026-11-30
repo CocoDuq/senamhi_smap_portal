@@ -11,9 +11,11 @@ export function options(select, items, selected) {
   select.disabled = !items.length;
   if (items.some(item => item.value === selected)) select.value = selected;
 }
+export const paletteGradient = palette => `linear-gradient(90deg, ${palette.colors.join(',')})`;
+
 export function drawLegend(config, style) {
   element('legend').hidden = false;
-  element('legend-gradient').style.background = `linear-gradient(90deg, ${config.palettes[style.palette].colors.join(',')})`;
+  element('legend-gradient').style.background = paletteGradient(config.palettes[style.palette]);
   element('legend-labels').replaceChildren(...Array.from({length: 5}, (_, i) => {
     const label = document.createElement('span');
     label.textContent = (style.min + (style.max - style.min) * i / 4).toFixed(2); return label;

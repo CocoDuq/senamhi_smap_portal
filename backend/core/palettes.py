@@ -6,6 +6,8 @@ PALETTES = {
     'viridis': {'title': 'Viridis', 'colors': ['#440154', '#414487', '#2a788e', '#22a884', '#7ad151', '#fde725']},
     'azules': {'title': 'Azules', 'colors': ['#f7fbff', '#c6dbef', '#6baed6', '#2171b5', '#08306b']},
     'cividis': {'title': 'Cividis', 'colors': ['#00224e', '#35456c', '#666970', '#958f78', '#c7b866', '#fee838']},
+    'magma': {'title': 'Magma', 'colors': ['#000004', '#3b0f70', '#8c2981', '#de4968', '#fe9f6d', '#fcfdbf']},
+    'mako': {'title': 'Mako', 'colors': ['#0b0405', '#382a54', '#345986', '#338da4', '#5fc1ab', '#def5e5']},
     'turbo': {'title': 'Turbo', 'colors': ['#30123b', '#466be3', '#28bbec', '#32f298', '#a4fc3b', '#f9ba38', '#e4460a', '#7a0403']},
     'verdes_azules': {'title': 'Verdes y azules', 'colors': ['#f7fcf0', '#ccebc5', '#7bccc4', '#43a2ca', '#0868ac', '#084081']},
 }

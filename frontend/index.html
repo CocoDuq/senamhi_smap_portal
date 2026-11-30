@@ -19,7 +19,7 @@
     </a>
     <div class="platform-name">
       <h1>ATHENA</h1>
-      <p class="platform-meaning">Sistema de Análisis y moniToreo de Humedad dEl suelo a nivel NAcional</p>
+      <p class="platform-meaning">sistema de <strong>A</strong>nálisis y moni<strong>T</strong>oreo de <strong>H</strong>umedad d<strong>E</strong>l suelo a nivel <strong>NA</strong>cional</p>
       <p class="institution-name">Servicio Nacional de Meteorología e Hidrología del Perú</p>
     </div>
     <nav class="header-actions" aria-label="Información y apariencia">
@@ -49,7 +49,8 @@
       <section class="panel" aria-labelledby="appearance-section-title">
         <h2 id="appearance-section-title">Apariencia de la información</h2>
         <form id="style-form">
-          <label for="palette">Escala de colores</label><select id="palette" aria-label="Escala de colores"></select>
+          <label for="palette">Escala de colores</label>
+          <div class="palette-choice"><select id="palette"></select><span id="palette-preview" aria-hidden="true"></span></div>
           <div class="two-columns">
             <div><label for="minimum">Mínimo</label><input id="minimum" type="number" min="0" max="1" step="any" value="0" aria-describedby="style-error" required></div>
             <div><label for="maximum">Máximo</label><input id="maximum" type="number" min="0" max="1" step="any" value="1" aria-describedby="style-error" required></div>
@@ -65,7 +66,14 @@
         <h2 id="coordinates-section-title">Buscador</h2>
         <button id="national-view" type="button" class="outline-button" disabled>Regresar a la vista nacional</button>
         <div class="basin-search">
-          <label for="basin">Buscador por Unidad Hidrográfica</label>
+          <label for="department">Buscador por departamento</label>
+          <select id="department" aria-describedby="department-status" disabled>
+            <option value="">Cargando departamentos…</option>
+          </select>
+          <p id="department-status" class="field-error" role="status"></p>
+        </div>
+        <div class="basin-search">
+          <label for="basin">Buscador por unidad hidrográfica</label>
           <select id="basin" aria-describedby="basin-status" disabled>
             <option value="">Cargando unidades hidrográficas…</option>
           </select>
@@ -73,10 +81,10 @@
         </div>
         <form id="coordinates-form">
           <div class="two-columns">
-            <div><label for="latitude">Latitud</label><input id="latitude" type="number" min="-90" max="90" step="any" placeholder="-12.0464" required></div>
             <div><label for="longitude">Longitud</label><input id="longitude" type="number" min="-180" max="180" step="any" placeholder="-77.0428" required></div>
+            <div><label for="latitude">Latitud</label><input id="latitude" type="number" min="-90" max="90" step="any" placeholder="-12.0464" required></div>
           </div>
-          <p class="hint">WGS84 · grados decimales.<br>Sur y oeste con signo negativo.</p>
+          <p class="hint">WGS84 en grados decimales.</p>
           <button type="submit" class="outline-button">Localizar y consultar</button>
         </form>
       </section>
@@ -86,8 +94,8 @@
       <div id="status" class="status" role="status" aria-live="polite">Cargando información…</div>
       <section class="source-card" aria-label="Descripción de la variable">
         <h2 id="source-title">Humedad superficial</h2>
-        <p id="source-description">Contenido volumétrico de agua en los primeros 5 cm del suelo.</p>
-        <p id="source-detail" class="source-detail"></p>
+        <p id="source-description"></p>
+        <p class="source-detail"><strong id="source-detail"></strong></p>
         <p id="sample-note" class="sample-note" hidden>Datos de ejemplo</p>
       </section>
       <section class="legend" id="legend" aria-label="Leyenda del ráster" hidden>

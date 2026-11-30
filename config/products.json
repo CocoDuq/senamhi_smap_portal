@@ -1,10 +1,9 @@
 {
   "smap_l4_surface": {
-    "label": "SMAP L4",
-    "description": "Humedad superficial del suelo, correspondiente a los primeros 5 cm. Resolución nominal de 9 km; consulta a paso diario.",
-    "adjustment": "Descripción del ajuste del producto pendiente de definir.",
+    "label": "SMAP L4 Global - Surface Soil Moisture",
+    "description": "Estimación de la humedad volumétrica del suelo entre 0 y 5 cm de profundidad, en m³/m³. El producto original proporciona promedios de 3 horas en una malla de 9 km de resolución nominal. Para cada píxel, ATHENA calcula el promedio del día calendario peruano (UTC−5), ponderando cada intervalo según las horas que aporta a ese día.",
     "info_title": "Humedad superficial",
-    "info_description": "Contenido volumétrico de agua en los primeros 5 cm del suelo.",
+    "info_description": "Promedio diario de la proporción de agua en los primeros 5 cm del suelo, estimada por SMAP L4. Un valor de 0,25 m³/m³ equivale a un 25 % de agua por volumen de suelo.",
     "default_range": [0, 1]
   },
   "smap_l4_rootzone": {

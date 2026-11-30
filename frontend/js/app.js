@@ -1,16 +1,24 @@
 import {request, pointURL} from './api.js';
 import {createMap} from './map.js';
-import {element, options, drawLegend, status, bindUnitInterval, styleIsValid} from './controls.js';
+import {element, options, drawLegend, paletteGradient, status, bindUnitInterval, styleIsValid} from './controls.js';
 import {initTheme} from './theme.js';
 
 let config, view, layers = [], current, activePointRequest;
 let pointSequence = 0;
-let style = {palette: 'suelo', min: 0, max: 1, opacity: 0.85};
+const visiblePalettes = ['cividis', 'magma', 'mako', 'turbo', 'viridis'];
+const defaultPalette = 'viridis';
+let style = {palette: defaultPalette, min: 0, max: 1, opacity: 0.85};
 const knownVectors = new Map();
 const day = () => element('date').value;
 const dateLabel = value => new Intl.DateTimeFormat('es-PE', {day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'}).format(new Date(value + 'T12:00:00Z'));
 const product = item => config.products?.[item.id] || {};
 const productLabel = item => product(item).label || item.title;
+const boundarySearches = [
+  {id: 'department', path: '/api/departments/map', title: 'Límites departamentales',
+    prompt: 'Selecciona un departamento', plural: 'departamentos'},
+  {id: 'basin', path: '/api/basins/map', title: 'Límites hidrográficos',
+    prompt: 'Selecciona una unidad hidrográfica', plural: 'unidades hidrográficas', visible: true},
+];
 
 async function inspect(lat, lon, center = false) {
   if (!current || !day()) return status('Selecciona un producto y una fecha.', true);
@@ -42,7 +50,7 @@ function showDay() {
   drawLegend(config, style);
   element('source-title').textContent = detail.info_title || meta.title;
   element('source-description').textContent = detail.info_description || `Humedad del suelo · ${meta.depth || 'profundidad según producto'}.`;
-  element('source-detail').textContent = `${dateLabel(day())} · ${meta.timezone || config.timezone}`;
+  element('source-detail').textContent = dateLabel(day());
   element('sample-note').hidden = !meta.is_demo;
   element('date-info').textContent = (meta.timezone === 'America/Lima' ? 'Día calendario de Perú · UTC−5.' : `Día: ${meta.timezone || 'según producto'}.`);
   const index = current.dates.indexOf(day());
@@ -68,10 +76,11 @@ function chooseLayer(preferredDate, resetStyle = true) {
   options(element('date'), current.dates.map(value => ({value, label: dateLabel(value)})), preferredDate || current.dates.at(-1));
   if (resetStyle) {
     const range = detail.default_range || [0, 1];
-    style = {...style, palette: current.palette || 'suelo', min: range[0], max: range[1]};
-    if (!(style.palette in config.palettes)) style.palette = 'suelo';
+    const palette = visiblePalettes.includes(current.palette) ? current.palette : defaultPalette;
+    style = {...style, palette, min: range[0], max: range[1]};
     element('minimum').value = style.min; element('maximum').value = style.max;
     element('palette').value = style.palette;
+    updatePalettePreview();
     for (const id of ['minimum', 'maximum']) element(id).dispatchEvent(new Event('athena:range-reset'));
   }
   styleIsValid(); showDay();
@@ -104,30 +113,30 @@ async function loadCatalog() {
   }
 }
 
-async function loadBasinSearch() {
-  const select = element('basin');
+async function loadBoundarySearch({id, path, title, prompt, plural, visible}) {
+  const select = element(id);
   try {
-    const basins = await request('/api/basins');
-    basins.sort((a, b) => a.name.localeCompare(b.name, 'es-PE', {numeric: true}));
+    const units = view.setBoundaries(id, title, await request(path, {cache: 'default'}), visible);
+    units.sort((a, b) => a.name.localeCompare(b.name, 'es-PE', {numeric: true}));
     const totals = new Map();
     const occurrences = new Map();
-    for (const {name} of basins) totals.set(name, (totals.get(name) || 0) + 1);
-    const items = basins.map(({name}, index) => {
+    for (const {name} of units) totals.set(name, (totals.get(name) || 0) + 1);
+    const items = units.map(({name, index}) => {
       const number = (occurrences.get(name) || 0) + 1;
       occurrences.set(name, number);
       return {value: String(index), label: totals.get(name) > 1 ? `${name} (${number})` : name};
     });
-    options(select, [{value: '', label: 'Selecciona una unidad hidrográfica'}, ...items], '');
+    options(select, [{value: '', label: prompt}, ...items], '');
     select.disabled = !items.length;
-    if (!items.length) element('basin-status').textContent = 'No hay unidades hidrográficas disponibles.';
+    if (!items.length) element(`${id}-status`).textContent = `No hay ${plural} para mostrar.`;
     select.addEventListener('change', () => {
-      if (!select.value) return;
+      if (!select.value) return view.clearBoundary();
       resetPointSearch();
-      view.fitBasin(basins[Number(select.value)].bounds);
+      view.fitBoundary(id, Number(select.value));
     });
   } catch {
     options(select, [], '');
-    element('basin-status').textContent = 'No se pudieron cargar las unidades hidrográficas.';
+    element(`${id}-status`).textContent = `No se pudieron cargar los datos de ${plural}.`;
   }
 }
 
@@ -138,10 +147,17 @@ function resetPointSearch() {
   status('');
 }
 
+function updatePalettePreview() {
+  const palette = config.palettes[element('palette').value];
+  element('palette-preview').style.background = paletteGradient(palette);
+}
+
 async function start() {
   initTheme();
   config = await request('/api/config'); view = createMap(config);
-  options(element('palette'), Object.entries(config.palettes).map(([value, item]) => ({value, label: item.title})), 'suelo');
+  options(element('palette'), visiblePalettes.map(value => ({value, label: config.palettes[value].title})), defaultPalette);
+  updatePalettePreview();
+  element('palette').addEventListener('change', updatePalettePreview);
   for (const id of ['minimum', 'maximum']) bindUnitInterval(element(id));
   new ResizeObserver(([entry]) => {
     document.documentElement.style.setProperty('--header-height', `${entry.target.getBoundingClientRect().height}px`);
@@ -170,15 +186,20 @@ async function start() {
   });
   element('national-view').disabled = false;
   element('national-view').addEventListener('click', () => {
-    element('basin').value = '';
+    for (const {id} of boundarySearches) element(id).value = '';
+    view.clearBoundary();
     resetPointSearch();
     view.fit();
+  });
+  view.map.on('overlayremove', ({name}) => {
+    const search = boundarySearches.find(item => item.title === name);
+    if (search) element(search.id).value = '';
   });
   view.map.on('click', event => inspect(event.latlng.lat, event.latlng.lng));
   element('refresh').addEventListener('click', () => loadCatalog().catch(error => status(error.message, true)));
   document.addEventListener('raster-error', () => status('No se pudo dibujar el ráster. Revisa la conexión y el registro de Python.', true));
   document.addEventListener('basemap-error', () => status('El mapa base no respondió. Puedes elegir otro desde el control de capas.', true));
   await loadCatalog();
-  await loadBasinSearch();
+  await Promise.all(boundarySearches.map(loadBoundarySearch));
 }
 start().catch(error => status('No se pudo iniciar ATHENA: ' + error.message, true));

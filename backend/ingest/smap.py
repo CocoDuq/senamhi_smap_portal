@@ -83,7 +83,7 @@ def read_subset(path, variable='sm_surface'):
     return values, affine
 
 
-def download_day(day, tz=TIMEZONE):
+def download_day(day, tz=TIMEZONE, folder=None):
     import earthaccess
     start, end = day_window(day, tz)
     if os.getenv('EARTHDATA_USERNAME'):
@@ -92,7 +92,7 @@ def download_day(day, tz=TIMEZONE):
         auth = earthaccess.login()
     if not auth.authenticated:
         raise ValueError('No se pudo autenticar con Earthdata')
-    folder = DATA / 'raw' / 'smap_l4'
+    folder = folder if folder is not None else DATA / 'raw' / 'smap_l4'
     folder.mkdir(parents=True, exist_ok=True)
     # Búsqueda acolchada: CMR puede indexar intervalos por centro o cobertura.
     results = earthaccess.search_data(

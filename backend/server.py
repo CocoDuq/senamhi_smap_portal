@@ -1,4 +1,5 @@
 """HTTP nativo de Python: misma procedencia para HTML, API y teselas."""
+import gzip
 import hashlib
 import json
 import logging
@@ -41,10 +42,15 @@ def basin_index(path, revision):
     return basins
 
 
+@lru_cache(maxsize=2)
+def compressed_vector(path, revision):
+    return gzip.compress(path.read_bytes(), compresslevel=3, mtime=0)
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = 'SoilMoisturePortal/1.0'
 
-    def respond(self, body, mime, status=200, cache='no-store', etag=None):
+    def respond(self, body, mime, status=200, cache='no-store', etag=None, encoding=None):
         if etag and self.headers.get('If-None-Match') == etag:
             self.send_response(304)
             self.send_header('ETag', etag)
@@ -53,6 +59,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header('Content-Type', mime)
         self.send_header('Content-Length', str(len(body)))
+        if encoding:
+            self.send_header('Content-Encoding', encoding)
         self.send_header('Cache-Control', cache)
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.send_header('Referrer-Policy', 'strict-origin-when-cross-origin')
@@ -110,6 +118,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/basins':
             file = data_path('vectors/cuencas.geojson')
             return self.json(basin_index(file, file.stat().st_mtime_ns))
+        if path in ('/api/basins/map', '/api/departments/map'):
+            filename = 'cuencas.geojson' if path == '/api/basins/map' else 'limite_departamentos.geojson'
+            file = data_path(f'vectors/{filename}')
+            revision = file.stat().st_mtime_ns
+            return self.respond(compressed_vector(file, revision), 'application/geo+json; charset=utf-8',
+                                cache='public, max-age=0, must-revalidate',
+                                etag=f'"{filename}-{revision}"', encoding='gzip')
         if path == '/api/modules':
             return self.json([m.INFO for m in MODULES])
         if path in EXTRA_ROUTES:

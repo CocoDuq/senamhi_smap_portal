@@ -149,7 +149,7 @@ class PortalTests(unittest.TestCase):
             config = json.load(response)
         self.assertEqual(config['products']['smap_l4_surface']['label'], 'SMAP L4')
         self.assertEqual(config['products']['smap_l4_surface']['default_range'], [0, 1])
-        self.assertEqual(len(config['palettes']), 6)
+        self.assertTrue({'cividis', 'magma', 'mako', 'turbo', 'viridis'}.issubset(config['palettes']))
         self.assertNotIn('EARTHDATA_PASSWORD', config)
         self.assertIn('blank', {item['id'] for item in config['basemaps']})
 

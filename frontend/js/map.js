@@ -85,6 +85,8 @@ export function createMap(config) {
   sectionHeadings();
   map.on('overlayadd overlayremove baselayerchange', sectionHeadings);
   const vectors = new Map();
+  const boundaries = new Map();
+  let highlightedBoundary;
   let raster, marker, selected = null;
   const fallbackBounds = [[-18.6, -81.5], [0.05, -68.5]];
   const fit = () => map.fitBounds(vectors.get('peru')?.layer.getBounds() || fallbackBounds, {padding: [25, 25]});
@@ -108,9 +110,31 @@ export function createMap(config) {
     return {color: id === 'peru' ? (dark ? '#d3dae6' : '#33445e') : (dark ? '#9eb4cb' : '#64778b'),
       weight: id === 'peru' ? 1.1 : 0.85, fillOpacity: 0, opacity: 0.9};
   }
+  function boundaryStyle(highlighted = false) {
+    const dark = getTheme() === 'dark';
+    return {color: highlighted ? (dark ? '#ffcc20' : '#0049b9') : (dark ? '#d3dae6' : '#33445e'),
+      weight: highlighted ? 2.5 : 1, opacity: highlighted ? 1 : 0.85, fill: false};
+  }
+  function clearBoundary() {
+    highlightedBoundary?.layer.setStyle(boundaryStyle());
+    highlightedBoundary = undefined;
+  }
+  map.on('overlayadd', ({layer}) => {
+    if (![...boundaries.values()].some(entry => entry.overlay === layer)) return;
+    // Defer removal until Leaflet finishes updating the clicked checkbox.
+    queueMicrotask(() => {
+      if (!map.hasLayer(layer)) return;
+      for (const {overlay} of boundaries.values()) if (overlay !== layer) map.removeLayer(overlay);
+    });
+  });
+  map.on('overlayremove', ({layer}) => {
+    if (highlightedBoundary?.overlay === layer) clearBoundary();
+  });
   document.addEventListener('athena:themechange', () => {
     if (automaticGroup && automaticDefinition) automaticGroup.clearLayers().addLayer(baseTile(automaticDefinition));
     for (const [id, entry] of vectors) entry.layer.setStyle(vectorStyle(id));
+    for (const {overlay} of boundaries.values()) overlay.setStyle(boundaryStyle());
+    highlightedBoundary?.layer.setStyle(boundaryStyle(true));
     if (marker) marker.setStyle({color: getTheme() === 'dark' ? '#ffcc20' : '#0049b9'});
   });
   new ResizeObserver(() => map.invalidateSize({pan: false})).observe(document.getElementById('map'));
@@ -120,7 +144,36 @@ export function createMap(config) {
 
   return {
     map, fit,
-    fitBasin(bounds) { map.fitBounds(bounds, {padding: [25, 25]}); },
+    clearBoundary,
+    setBoundaries(id, title, geojson, visible) {
+      const items = [];
+      const features = [];
+      const overlay = L.geoJSON(geojson, {
+        renderer: L.canvas({pane: 'referencePane'}), interactive: false,
+        style: () => boundaryStyle(),
+        onEachFeature(feature, layer) {
+          const name = feature.properties?.Nombre?.trim();
+          if (name && layer.getBounds().isValid()) {
+            items.push({name, index: features.length});
+            features.push(layer);
+          }
+        },
+      });
+      boundaries.set(id, {overlay, features});
+      if (visible && ![...boundaries.values()].some(entry => map.hasLayer(entry.overlay))) overlay.addTo(map);
+      layerControl.addOverlay(overlay, title);
+      sectionHeadings();
+      return items;
+    },
+    fitBoundary(id, index) {
+      clearBoundary();
+      const {overlay, features} = boundaries.get(id);
+      const layer = features[index];
+      overlay.addTo(map);
+      highlightedBoundary = {overlay, layer};
+      layer.setStyle(boundaryStyle(true)).bringToFront();
+      map.fitBounds(layer.getBounds(), {padding: [25, 25]});
+    },
     clearPoint() {
       map.closePopup();
       if (marker) map.removeLayer(marker);

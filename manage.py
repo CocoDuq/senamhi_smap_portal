@@ -34,6 +34,8 @@ def main():
                                               'update-smap': 'Descargar, procesar y publicar un día'}[command])
         task.add_argument('--date', required=True)
         task.add_argument('--timezone', default=TIMEZONE)
+        if command != 'process-smap':
+            task.add_argument('--download-dir', type=Path)
         if command != 'download-smap':
             task.add_argument('--boundary', type=Path)
             task.add_argument('--variable', choices=['sm_surface', 'sm_rootzone'], default='sm_surface')
@@ -74,7 +76,7 @@ def main():
     elif args.command in ('download-smap', 'process-smap', 'update-smap'):
         from backend.ingest.smap import download_day, process_day
         catalog.validate_date(args.date)
-        folder = args.input_dir if args.command == 'process-smap' else download_day(args.date, args.timezone)
+        folder = args.input_dir if args.command == 'process-smap' else download_day(args.date, args.timezone, args.download_dir)
         if args.command != 'download-smap':
             print(process_day(args.date, folder, boundary(), args.variable, args.timezone, args.min_coverage))
         else:
