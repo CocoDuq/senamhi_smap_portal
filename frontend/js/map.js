@@ -158,7 +158,7 @@ export function createMap(config) {
             const index = indices.get(feature);
             items.push({name, index});
             features[index] = layer;
-            layer.on('click', () => map.fire('boundaryselect', {id, index}));
+            layer.on('click', ({latlng}) => map.fire('boundaryselect', {id, index, latlng}));
           }
         },
       });
@@ -167,14 +167,14 @@ export function createMap(config) {
       sectionHeadings();
       return items;
     },
-    fitBoundary(id, index) {
+    selectBoundary(id, index, zoom) {
       clearBoundary();
       const {overlay, features} = boundaries.get(id);
       const layer = features[index];
       overlay.addTo(map);
       highlightedBoundary = {overlay, layer};
       layer.setStyle(boundaryStyle(true)).bringToFront();
-      map.fitBounds(layer.getBounds(), {padding: [25, 25]});
+      if (zoom) map.fitBounds(layer.getBounds(), {padding: [25, 25]});
     },
     clearPoint() {
       map.closePopup();
@@ -226,7 +226,7 @@ export function createMap(config) {
       const link = document.createElement('a');
       link.href = '#'; link.textContent = 'Mostrar gráfico';
       const chart = document.createElement('div');
-      chart.className = 'history-chart pixel-history'; chart.hidden = true;
+      chart.className = 'history-chart popup-history'; chart.hidden = true;
       chart.setAttribute('aria-live', 'polite');
       node.append(valueLabel, link, chart);
       const maxWidth = Math.max(115, Math.min(380, map.getSize().x - 54));
@@ -246,6 +246,22 @@ export function createMap(config) {
         }
         if (popup.isOpen()) popup.update();
       });
+    },
+    openZonePopup(latlng, name) {
+      const node = document.createElement('div');
+      const title = document.createElement('strong');
+      title.className = 'history-name';
+      title.textContent = name;
+      const chart = document.createElement('div');
+      chart.className = 'history-chart popup-history';
+      chart.setAttribute('aria-live', 'polite');
+      chart.textContent = 'Cargando gráfico de los últimos 30 días…';
+      const maxWidth = Math.max(115, Math.min(360, map.getSize().x - 54));
+      chart.style.width = `${maxWidth}px`;
+      node.append(title, chart);
+      const popup = L.popup({maxWidth, autoPan: true})
+        .setLatLng(latlng).setContent(node).openOn(map);
+      return {popup, chart};
     },
     getSelected() { return selected; },
   };

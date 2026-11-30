@@ -6,7 +6,7 @@ import {drawHistory} from './history-chart.js';
 
 let config, view, layers = [], current, activePointRequest;
 let pointSequence = 0;
-let zoneSelection, zoneRequest;
+let zonePopup;
 const visiblePalettes = ['cividis', 'magma', 'mako', 'turbo', 'viridis'];
 const defaultPalette = 'viridis';
 let style = {palette: defaultPalette, min: 0, max: 1, opacity: 0.85};
@@ -75,7 +75,6 @@ function showDay() {
 function chooseLayer(preferredDate, resetStyle = true) {
   current = layers.find(item => item.id === element('layer').value);
   if (!current) {
-    clearZoneHistory();
     element('date').replaceChildren(); element('date').disabled = true;
     element('previous').disabled = element('next').disabled = true;
     element('product-description').textContent = 'No hay productos publicados.';
@@ -96,7 +95,6 @@ function chooseLayer(preferredDate, resetStyle = true) {
     for (const id of ['minimum', 'maximum']) element(id).dispatchEvent(new Event('athena:range-reset'));
   }
   styleIsValid(); showDay();
-  if (zoneSelection) loadZoneHistory();
 }
 
 async function loadCatalog() {
@@ -143,11 +141,12 @@ async function loadBoundarySearch({id, path, title, prompt, plural}) {
     select.disabled = !items.length;
     if (!items.length) element(`${id}-status`).textContent = `No hay ${plural} para mostrar.`;
     select.addEventListener('change', () => {
+      resetPointSearch();
       if (!select.value) {
-        if (zoneSelection?.id === id) { view.clearBoundary(); clearZoneHistory(); }
+        view.clearBoundary();
         return;
       }
-      selectZone(id, Number(select.value));
+      view.selectBoundary(id, Number(select.value), true);
     });
   } catch {
     options(select, [], '');
@@ -155,31 +154,20 @@ async function loadBoundarySearch({id, path, title, prompt, plural}) {
   }
 }
 
-function clearZoneHistory() {
-  zoneRequest?.abort();
-  zoneSelection = undefined;
-  element('zone-history').hidden = true;
-}
-
-function selectZone(id, index) {
+async function openZoneHistory({id, index, latlng}) {
   const select = element(id);
   select.value = String(index);
-  view.fitBoundary(id, index);
+  view.selectBoundary(id, index, false);
   resetPointSearch();
   if (!current) return status('Selecciona un producto para consultar el historial.', true);
-  zoneSelection = {id, index, name: select.selectedOptions[0].textContent};
-  loadZoneHistory();
-}
-
-async function loadZoneHistory() {
-  zoneRequest?.abort();
-  const {signal} = zoneRequest = new AbortController();
-  const {id, index, name} = zoneSelection;
-  const section = element('zone-history'), chart = element('zone-history-chart');
-  element('zone-history-name').textContent = name;
-  chart.textContent = 'Cargando gráfico…';
-  section.hidden = false;
-  if (window.matchMedia('(min-width: 701px)').matches) section.scrollIntoView({block: 'nearest'});
+  const {popup, chart} = view.openZonePopup(latlng, select.selectedOptions[0].textContent);
+  const controller = new AbortController();
+  const {signal} = controller;
+  zonePopup = {id, popup};
+  popup.once('remove', () => {
+    controller.abort();
+    if (zonePopup?.popup === popup) zonePopup = undefined;
+  });
   try {
     const params = new URLSearchParams({layer: current.id, kind: id, index});
     const rows = await request('/api/history/zone?' + params, {signal});
@@ -187,6 +175,7 @@ async function loadZoneHistory() {
   } catch {
     if (!signal.aborted) chart.textContent = 'No se pudo cargar el historial del área seleccionada.';
   }
+  if (!signal.aborted) popup.update();
 }
 
 function resetPointSearch() {
@@ -239,7 +228,6 @@ async function start() {
   element('national-view').addEventListener('click', () => {
     for (const {id} of boundarySearches) element(id).value = '';
     view.clearBoundary();
-    clearZoneHistory();
     resetPointSearch();
     view.fit();
   });
@@ -247,9 +235,9 @@ async function start() {
     const search = boundarySearches.find(item => item.title === name);
     if (!search) return;
     element(search.id).value = '';
-    if (zoneSelection?.id === search.id) clearZoneHistory();
+    if (zonePopup?.id === search.id) zonePopup.popup.close();
   });
-  view.map.on('boundaryselect', ({id, index}) => selectZone(id, index));
+  view.map.on('boundaryselect', openZoneHistory);
   view.map.on('click', event => inspect(event.latlng.lat, event.latlng.lng));
   element('refresh').addEventListener('click', () => loadCatalog().catch(error => status(error.message, true)));
   document.addEventListener('raster-error', () => status('No se pudo dibujar el ráster. Revisa la conexión y el registro de Python.', true));
