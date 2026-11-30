@@ -81,19 +81,21 @@ def main():
                     assert page.title().startswith('ATHENA')
                     assert page.locator('.sidebar .panel').count() == 3
                     assert page.locator('.institutional-logos img').evaluate_all('(a)=>a.every(i=>i.naturalWidth>0)')
-                    assert page.locator('#legend-labels').inner_text().split() == ['0.00', '0.25', '0.50', '0.75', '1.00']
+                    auto_max = page.locator('#maximum').input_value()
+                    assert page.locator('#legend-labels span').all_text_contents() == [
+                        f'{i / 10:.1f}'.replace('.', ',') for i in range(round(float(auto_max) * 10) + 1)]
                     assert page.locator('#demo-banner, .map-heading, #vector-controls, .sidebar-footer').count() == 0
                     assert len(external_requests) > 0
                     capture(page, 'athena-light')
                     page.fill('#maximum', '2')
-                    assert page.locator('#maximum').input_value() == '1'
+                    assert page.locator('#maximum').input_value() == auto_max
                     page.fill('#minimum', '-0.1')
                     assert page.locator('#minimum').input_value() == '0'
                     page.fill('#minimum', '0.8'); page.fill('#maximum', '0.4')
                     assert page.locator('#apply-style').is_disabled()
                     page.fill('#minimum', '0'); page.fill('#maximum', '1')
                     assert page.locator('#apply-style').is_enabled()
-                    page.select_option('#palette', 'cividis'); page.click('#apply-style')
+                    page.click('#apply-style')
                     before = page.locator('#legend-gradient').get_attribute('style')
                     page.click('[data-set-theme=dark]')
                     page.wait_for_function('document.querySelectorAll(".leaflet-tile[src*=dark_all]").length > 0')

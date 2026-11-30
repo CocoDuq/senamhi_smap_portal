@@ -11,15 +11,30 @@ export function options(select, items, selected) {
   select.disabled = !items.length;
   if (items.some(item => item.value === selected)) select.value = selected;
 }
-export const paletteGradient = palette => `linear-gradient(90deg, ${palette.colors.join(',')})`;
+export function automaticMaximum(maximum) {
+  if (!Number.isFinite(maximum)) return 1;
+  // Los GeoTIFF float32 pueden representar una décima exacta ligeramente por encima.
+  return Math.min(1, Math.max(0.1, Math.ceil(maximum * 10 - 1e-6) / 10));
+}
 
 export function drawLegend(config, style) {
   element('legend').hidden = false;
-  element('legend-gradient').style.background = paletteGradient(config.palettes[style.palette]);
-  element('legend-labels').replaceChildren(...Array.from({length: 5}, (_, i) => {
+  const {colors} = config.palettes[style.palette];
+  const width = 100 / colors.length;
+  const stops = colors.map((color, i) => `${color} ${i * width}% ${(i + 1) * width}%`);
+  element('legend-gradient').style.background = `linear-gradient(90deg, ${stops.join(',')})`;
+  const ticks = [];
+  for (let tenth = Math.ceil(style.min * 10); tenth <= Math.floor(style.max * 10); tenth++) {
+    const value = tenth / 10;
+    const position = (value - style.min) / (style.max - style.min) * 100;
     const label = document.createElement('span');
-    label.textContent = (style.min + (style.max - style.min) * i / 4).toFixed(2); return label;
-  }));
+    label.textContent = value.toFixed(1).replace('.', ',');
+    label.style.left = `${position}%`;
+    label.classList.toggle('legend-tick-start', position < 0.01);
+    label.classList.toggle('legend-tick-end', position > 99.99);
+    ticks.push(label);
+  }
+  element('legend-labels').replaceChildren(...ticks);
 }
 
 export function styleIsValid() {

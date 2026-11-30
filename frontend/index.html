@@ -49,13 +49,11 @@
       <section class="panel" aria-labelledby="appearance-section-title">
         <h2 id="appearance-section-title">Apariencia de la información</h2>
         <form id="style-form">
-          <label for="palette">Escala de colores</label>
-          <div class="palette-choice"><select id="palette"></select><span id="palette-preview" aria-hidden="true"></span></div>
           <div class="two-columns">
             <div><label for="minimum">Mínimo</label><input id="minimum" type="number" min="0" max="1" step="any" value="0" aria-describedby="style-error" required></div>
             <div><label for="maximum">Máximo</label><input id="maximum" type="number" min="0" max="1" step="any" value="1" aria-describedby="style-error" required></div>
           </div>
-          <p class="hint">Rango permitido: 0 a 1 m³/m³.</p>
+          <p class="hint">Por defecto, la escala va de 0 al máximo del día mostrado, redondeado hacia arriba a la décima (0,64 → 0,7). Los diez colores dividen el rango en partes iguales y la leyenda marca cada 0,1 m³/m³. Puedes ajustar el mínimo y el máximo entre 0 y 1.</p>
           <p id="style-error" class="field-error" role="status" aria-live="polite"></p>
           <div class="opacity-label"><label for="opacity">Opacidad</label><output id="opacity-value" for="opacity">85 %</output></div>
           <input id="opacity" type="range" min="0" max="100" value="85">

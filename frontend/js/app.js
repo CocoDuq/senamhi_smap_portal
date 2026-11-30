@@ -1,15 +1,14 @@
 import {request, pointURL} from './api.js';
 import {createMap} from './map.js';
-import {element, options, drawLegend, paletteGradient, status, bindUnitInterval, styleIsValid} from './controls.js';
+import {element, options, drawLegend, automaticMaximum, status, bindUnitInterval, styleIsValid} from './controls.js';
 import {initTheme} from './theme.js';
 import {drawHistory} from './history-chart.js';
 
 let config, view, layers = [], current, activePointRequest;
 let pointSequence = 0;
 let zonePopup;
-const visiblePalettes = ['cividis', 'magma', 'mako', 'turbo', 'viridis'];
-const defaultPalette = 'viridis';
-let style = {palette: defaultPalette, min: 0, max: 1, opacity: 0.85};
+let rangeKey;
+let style = {palette: 'humedad', min: 0, max: 1, opacity: 0.85};
 const knownVectors = new Map();
 const day = () => element('date').value;
 const dateLabel = value => new Intl.DateTimeFormat('es-PE', {day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'}).format(new Date(value + 'T12:00:00Z'));
@@ -52,11 +51,21 @@ function showDay() {
   activePointRequest?.abort(); pointSequence++;
   view.closePopup();
   if (!current || !day()) {
+    rangeKey = undefined;
     view.clearRaster(); element('legend').hidden = true;
     element('source-detail').textContent = 'Sin fecha disponible';
     return;
   }
   const meta = current.metadata_by_date[day()], detail = product(current);
+  const key = `${current.id}|${day()}|${meta.revision}`;
+  if (rangeKey !== key) {
+    rangeKey = key;
+    style = {...style, min: 0, max: automaticMaximum(meta.max)};
+    element('minimum').value = style.min;
+    element('maximum').value = style.max;
+    for (const id of ['minimum', 'maximum']) element(id).dispatchEvent(new Event('athena:range-reset'));
+    styleIsValid();
+  }
   view.setRaster(current.id, day(), style, meta.revision);
   drawLegend(config, style);
   element('source-title').textContent = detail.info_title || meta.title;
@@ -72,7 +81,7 @@ function showDay() {
   if (selected) inspect(selected.lat, selected.lon);
 }
 
-function chooseLayer(preferredDate, resetStyle = true) {
+function chooseLayer(preferredDate) {
   current = layers.find(item => item.id === element('layer').value);
   if (!current) {
     element('date').replaceChildren(); element('date').disabled = true;
@@ -85,16 +94,7 @@ function chooseLayer(preferredDate, resetStyle = true) {
   element('product-description').textContent = detail.description || current.description || 'Descripción del producto pendiente de definir.';
   element('product-adjustment').textContent = detail.adjustment || '';
   options(element('date'), current.dates.map(value => ({value, label: dateLabel(value)})), preferredDate || current.dates.at(-1));
-  if (resetStyle) {
-    const range = detail.default_range || [0, 1];
-    const palette = visiblePalettes.includes(current.palette) ? current.palette : defaultPalette;
-    style = {...style, palette, min: range[0], max: range[1]};
-    element('minimum').value = style.min; element('maximum').value = style.max;
-    element('palette').value = style.palette;
-    updatePalettePreview();
-    for (const id of ['minimum', 'maximum']) element(id).dispatchEvent(new Event('athena:range-reset'));
-  }
-  styleIsValid(); showDay();
+  showDay();
 }
 
 async function loadCatalog() {
@@ -107,7 +107,7 @@ async function loadCatalog() {
     const preferred = layers.find(item => item.id === selectedLayer)?.id || layers.find(item => !item.is_demo)?.id || layers[0]?.id;
     options(element('layer'), layers.map(item => ({value: item.id, label: productLabel(item)})), preferred);
     const sameLayer = preferred === selectedLayer;
-    chooseLayer(sameLayer && !wasLatest ? selectedDate : undefined, !sameLayer);
+    chooseLayer(sameLayer && !wasLatest ? selectedDate : undefined);
     const validIds = new Set(catalog.vectors.map(item => item.id));
     view.removeMissingVectors(validIds);
     for (const id of knownVectors.keys()) if (!validIds.has(id)) knownVectors.delete(id);
@@ -185,17 +185,9 @@ function resetPointSearch() {
   status('');
 }
 
-function updatePalettePreview() {
-  const palette = config.palettes[element('palette').value];
-  element('palette-preview').style.background = paletteGradient(palette);
-}
-
 async function start() {
   initTheme();
   config = await request('/api/config'); view = createMap(config);
-  options(element('palette'), visiblePalettes.map(value => ({value, label: config.palettes[value].title})), defaultPalette);
-  updatePalettePreview();
-  element('palette').addEventListener('change', updatePalettePreview);
   for (const id of ['minimum', 'maximum']) bindUnitInterval(element(id));
   new ResizeObserver(([entry]) => {
     document.documentElement.style.setProperty('--header-height', `${entry.target.getBoundingClientRect().height}px`);
@@ -212,7 +204,7 @@ async function start() {
   element('style-form').addEventListener('submit', event => {
     event.preventDefault();
     if (!styleIsValid()) return;
-    style = {palette: element('palette').value, min: Number(element('minimum').value), max: Number(element('maximum').value), opacity: Number(element('opacity').value) / 100};
+    style = {...style, min: Number(element('minimum').value), max: Number(element('maximum').value), opacity: Number(element('opacity').value) / 100};
     showDay();
   });
   element('opacity').addEventListener('input', event => {

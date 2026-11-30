@@ -46,9 +46,9 @@ Si el usuario consultaba la fecha más reciente, actualizar el catálogo avanza 
 
 ## Apariencia y validación
 
-Hay seis paletas: Tierra y agua, Viridis, Azules, Cividis, Turbo y Verdes y azules. Se definen en `backend/core/palettes.py`, compartido por las teselas y la leyenda. Reinicia Python al cambiar este archivo.
+El visor usa una escala fija de diez colores definidos en `backend/core/palettes.py`. Cada color cubre un intervalo de igual ancho en m³/m³. La leyenda marca las décimas dentro del rango mostrado.
 
-La escala inicial es 0–1 m³/m³. El formulario rechaza cambios fuera de rango. Si el mínimo es igual o mayor que el máximo, deshabilita «Aplicar». La API repite la validación. El botón aplica escala, intervalo y opacidad.
+El rango automático parte de cero y usa el máximo del ráster de la fecha mostrada, redondeado hacia arriba a la décima. El formulario permite ajustar los límites entre 0 y 1 m³/m³ y la opacidad. Al cambiar de fecha se recupera el rango automático.
 
 El tema cambia la interfaz y el mapa base automático. **No invierte ni filtra el ráster**, cuya paleta conserva su correspondencia con el dato. La opacidad sí mezcla visualmente la superposición con el fondo.
 
