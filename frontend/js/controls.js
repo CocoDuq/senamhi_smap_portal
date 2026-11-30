@@ -50,8 +50,9 @@ export function drawLegend(config, style) {
 export function styleIsValid() {
   const minimum = element('minimum'), maximum = element('maximum');
   const min = Number(minimum.value), max = Number(maximum.value);
+  const rangeDisabled = element('volumetric-options').disabled;
   const wrongStep = minimum.validity.stepMismatch || maximum.validity.stepMismatch;
-  const valid = minimum.validity.valid && maximum.validity.valid && min < max;
+  const valid = rangeDisabled || (minimum.validity.valid && maximum.validity.valid && min < max);
   element('apply-style').disabled = !valid;
   for (const field of [minimum, maximum]) field.setAttribute('aria-invalid', String(!valid));
   element('style-error').textContent = valid ? '' : wrongStep

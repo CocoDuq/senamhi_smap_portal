@@ -197,7 +197,7 @@ async function start() {
       const percentiles = radio.value === 'percentiles';
       element('volumetric-options').disabled = percentiles;
       element('percentile-note').hidden = !percentiles;
-      if (!percentiles) styleIsValid();
+      styleIsValid();
       showDay();
     });
   }
@@ -215,8 +215,14 @@ async function start() {
   });
   element('style-form').addEventListener('submit', event => {
     event.preventDefault();
-    if (element('volumetric-options').disabled || !styleIsValid()) return;
-    style = {...style, min: Number(element('minimum').value), max: Number(element('maximum').value), opacity: Number(element('opacity').value) / 100};
+    if (!styleIsValid()) return;
+    style.opacity = Number(element('opacity').value) / 100;
+    if (element('volumetric-options').disabled) {
+      view.setOpacity(style.opacity);
+      return;
+    }
+    style.min = Number(element('minimum').value);
+    style.max = Number(element('maximum').value);
     for (const [id, value] of [['minimum', style.min], ['maximum', style.max]]) {
       element(id).value = value.toFixed(1);
       element(id).dispatchEvent(new Event('athena:range-reset'));
