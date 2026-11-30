@@ -18,19 +18,31 @@ export function automaticMaximum(maximum) {
 }
 
 export function drawLegend(config, style) {
-  element('legend').hidden = false;
-  const {colors} = config.palettes[style.palette];
-  element('legend-gradient').style.background = `linear-gradient(90deg in srgb, ${colors.join(',')})`;
+  const legend = element('legend');
+  legend.hidden = false;
+  const {colors, breaks} = config.palettes[style.palette];
+  legend.classList.toggle('legend-percentiles', Boolean(breaks));
+  element('legend-title').textContent = breaks ? 'Percentiles de humedad' : 'Humedad volumétrica';
+  element('legend-unit').textContent = breaks ? '' : 'm³/m³';
+  const width = 100 / colors.length;
+  const stops = breaks ? colors.map((color, i) => `${color} ${i * width}% ${(i + 1) * width}%`) : colors;
+  element('legend-gradient').style.background = `linear-gradient(90deg in srgb, ${stops.join(',')})`;
   const ticks = [];
-  for (let tenth = Math.ceil(style.min * 10); tenth <= Math.floor(style.max * 10); tenth++) {
-    const value = tenth / 10;
-    const position = (value - style.min) / (style.max - style.min) * 100;
+  function addTick(value, position) {
     const label = document.createElement('span');
-    label.textContent = value.toFixed(1).replace('.', ',');
+    label.textContent = value;
     label.style.left = `${position}%`;
     label.classList.toggle('legend-tick-start', position < 0.01);
     label.classList.toggle('legend-tick-end', position > 99.99);
     ticks.push(label);
+  }
+  if (breaks) {
+    breaks.forEach((value, index) => addTick(value, index * width));
+  } else {
+    for (let tenth = Math.ceil(style.min * 10); tenth <= Math.floor(style.max * 10); tenth++) {
+      const value = tenth / 10;
+      addTick(value.toFixed(1).replace('.', ','), (value - style.min) / (style.max - style.min) * 100);
+    }
   }
   element('legend-labels').replaceChildren(...ticks);
 }

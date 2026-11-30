@@ -66,7 +66,8 @@ function showDay() {
     for (const id of ['minimum', 'maximum']) element(id).dispatchEvent(new Event('athena:range-reset'));
     styleIsValid();
   }
-  view.setRaster(current.id, day(), style, meta.revision);
+  const rasterStyle = style.palette === 'percentiles' ? {...style, min: 0, max: 1} : style;
+  view.setRaster(current.id, day(), rasterStyle, meta.revision);
   drawLegend(config, style);
   element('source-title').textContent = detail.info_title || meta.title;
   element('source-description').textContent = detail.info_description || `Humedad del suelo · ${meta.depth || 'profundidad según producto'}.`;
@@ -189,6 +190,17 @@ async function start() {
   initTheme();
   config = await request('/api/config'); view = createMap(config);
   for (const id of ['minimum', 'maximum']) bindUnitInterval(element(id));
+  for (const radio of document.querySelectorAll('[name="appearance-mode"]')) {
+    radio.addEventListener('change', () => {
+      if (!radio.checked) return;
+      style = {...style, palette: radio.value};
+      const percentiles = radio.value === 'percentiles';
+      element('volumetric-options').disabled = percentiles;
+      element('percentile-note').hidden = !percentiles;
+      if (!percentiles) styleIsValid();
+      showDay();
+    });
+  }
   new ResizeObserver(([entry]) => {
     document.documentElement.style.setProperty('--header-height', `${entry.target.getBoundingClientRect().height}px`);
   }).observe(document.querySelector('.topbar'));
@@ -203,7 +215,7 @@ async function start() {
   });
   element('style-form').addEventListener('submit', event => {
     event.preventDefault();
-    if (!styleIsValid()) return;
+    if (element('volumetric-options').disabled || !styleIsValid()) return;
     style = {...style, min: Number(element('minimum').value), max: Number(element('maximum').value), opacity: Number(element('opacity').value) / 100};
     for (const [id, value] of [['minimum', style.min], ['maximum', style.max]]) {
       element(id).value = value.toFixed(1);

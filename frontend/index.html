@@ -48,16 +48,23 @@
       </section>
       <section class="panel" aria-labelledby="appearance-section-title">
         <h2 id="appearance-section-title">Apariencia de la información</h2>
+        <fieldset class="appearance-mode" aria-label="Modo de visualización">
+          <label><input type="radio" name="appearance-mode" value="humedad_continua" checked> Unidades volumétricas (m³/m³)</label>
+          <label><input type="radio" name="appearance-mode" value="percentiles"> Percentiles</label>
+        </fieldset>
+        <p id="percentile-note" class="hint" hidden>Los percentiles se calculan con los píxeles válidos del ráster de la fecha mostrada.</p>
         <form id="style-form">
-          <div class="two-columns">
-            <div><label for="minimum">Mínimo</label><input id="minimum" type="number" min="0" max="1" step="0.1" value="0.0" aria-describedby="style-error" required></div>
-            <div><label for="maximum">Máximo</label><input id="maximum" type="number" min="0" max="1" step="0.1" value="1.0" aria-describedby="style-error" required></div>
-          </div>
-          <p class="hint">Por defecto, la escala va de 0.0 al máximo del día mostrado, redondeado hacia arriba a la décima (0.64 → 0.70). La leyenda marca cada 0.1. Puedes ajustar el mínimo y el máximo entre 0.0 y 1.0.</p>
-          <p id="style-error" class="field-error" role="status" aria-live="polite"></p>
-          <div class="opacity-label"><label for="opacity">Opacidad</label><output id="opacity-value" for="opacity">85 %</output></div>
-          <input id="opacity" type="range" min="0" max="100" value="85">
-          <button id="apply-style" type="submit" class="primary-button">Aplicar</button>
+          <fieldset id="volumetric-options" class="volumetric-options" aria-label="Ajustes de unidades volumétricas">
+            <div class="two-columns">
+              <div><label for="minimum">Mínimo</label><input id="minimum" type="number" min="0" max="1" step="0.1" value="0.0" aria-describedby="style-error" required></div>
+              <div><label for="maximum">Máximo</label><input id="maximum" type="number" min="0" max="1" step="0.1" value="1.0" aria-describedby="style-error" required></div>
+            </div>
+            <p class="hint">Por defecto, la escala va de 0.0 al máximo del día mostrado, redondeado hacia arriba a la décima (0.64 → 0.70). La leyenda marca cada 0.1. Puedes ajustar el mínimo y el máximo entre 0.0 y 1.0.</p>
+            <p id="style-error" class="field-error" role="status" aria-live="polite"></p>
+            <div class="opacity-label"><label for="opacity">Opacidad</label><output id="opacity-value" for="opacity">85 %</output></div>
+            <input id="opacity" type="range" min="0" max="100" value="85">
+            <button id="apply-style" type="submit" class="primary-button">Aplicar</button>
+          </fieldset>
         </form>
       </section>
       <section class="panel" aria-labelledby="coordinates-section-title">
@@ -97,7 +104,7 @@
         <p id="sample-note" class="sample-note" hidden>Datos de ejemplo</p>
       </section>
       <section class="legend" id="legend" aria-label="Leyenda del ráster" hidden>
-        <div class="legend-heading"><h2>Humedad volumétrica</h2><span>m³/m³</span></div>
+        <div class="legend-heading"><h2 id="legend-title">Humedad volumétrica</h2><span id="legend-unit">m³/m³</span></div>
         <div id="legend-gradient"></div><div class="legend-labels" id="legend-labels"></div>
         <p>Sin datos: transparente</p>
       </section>
