@@ -8,10 +8,19 @@ from rasterio.transform import from_bounds
 from rasterio.warp import reproject, Resampling
 from PIL import Image
 from ..core.catalog import raster
-from ..core.palettes import colorize
+from ..core.palettes import PALETTES, colorize
 
 LIMIT = 20037508.342789244
 WORKERS = BoundedSemaphore(4)
+
+
+@lru_cache(maxsize=64)
+def percentile_thresholds(path, revision):
+    with rasterio.open(path) as src:
+        values = src.read(1, masked=True).compressed()
+    values = values[np.isfinite(values)]
+    breaks = PALETTES['percentiles']['breaks'][1:-1]
+    return np.percentile(values, breaks) if values.size else np.full(len(breaks), np.nan)
 
 
 def tile(layer, day, z, x, y, palette='suelo', vmin=0.0, vmax=0.6):
@@ -32,6 +41,7 @@ def render(path, revision, z, x, y, palette, vmin, vmax):
                   dst_transform=from_bounds(west, north-size, west+size, north, 256, 256),
                   dst_crs='EPSG:3857', dst_nodata=np.nan,
                   resampling=Resampling.nearest, num_threads=1)
+        thresholds = percentile_thresholds(path, revision) if palette == 'percentiles' else None
     stream = BytesIO()
-    Image.fromarray(colorize(destination, palette, vmin, vmax)).save(stream, format='PNG')
+    Image.fromarray(colorize(destination, palette, vmin, vmax, thresholds)).save(stream, format='PNG')
     return stream.getvalue()
