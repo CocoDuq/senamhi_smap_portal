@@ -1,0 +1,36 @@
+[
+  {
+    "id": "automatic",
+    "name": "Mapa claro / oscuro",
+    "light_url": "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
+    "dark_url": "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+    "attribution": "© OpenStreetMap contributors · © CARTO",
+    "max_zoom": 19
+  },
+  {
+    "id": "streets",
+    "name": "Calles · OpenStreetMap",
+    "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    "attribution": "© OpenStreetMap contributors",
+    "max_zoom": 19
+  },
+  {
+    "id": "satellite",
+    "name": "Satélite · Esri",
+    "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    "attribution": "Tiles © Esri · Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+    "max_zoom": 19
+  },
+  {
+    "id": "nasa_blue_marble",
+    "name": "Satélite · NASA Blue Marble",
+    "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_ShadedRelief_Bathymetry/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg",
+    "attribution": "NASA GIBS · Blue Marble, imagen de referencia",
+    "max_zoom": 19,
+    "max_native_zoom": 8
+  },
+  {
+    "id": "blank",
+    "name": "Sin mapa base"
+  }
+]

@@ -1,0 +1,8 @@
+numpy==2.3.5
+rasterio==1.5.2
+pyproj==3.8.0
+h5py==3.16.0
+fiona==1.10.1
+Pillow==13.0.0
+earthaccess==1.0.0
+tzdata==2026.6

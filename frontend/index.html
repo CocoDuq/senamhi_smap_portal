@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>ATHENA · Humedad del suelo a nivel nacional</title>
+  <link rel="icon" href="data:,">
+  <script src="/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/vendor/leaflet.css">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="viewer-page">
+  <header class="topbar">
+    <a class="institutional-logos" href="/" aria-label="ATHENA, inicio del visor">
+      <img class="logo-minam" src="/assets/logo-minam.jpg" alt="Perú · Ministerio del Ambiente" width="137" height="36">
+      <span class="logo-divider" aria-hidden="true"></span>
+      <img class="logo-senamhi" src="/assets/logo-senamhi.svg" alt="Senamhi" width="90" height="40">
+    </a>
+    <div class="platform-name">
+      <h1>ATHENA</h1>
+      <p class="platform-meaning">Sistema de Análisis y moniToreo de Humedad dEl suelo a nivel NAcional</p>
+      <p class="institution-name">Servicio Nacional de Meteorología e Hidrología del Perú</p>
+    </div>
+    <nav class="header-actions" aria-label="Información y apariencia">
+      <a class="about-link" href="/about.html">Acerca de</a>
+      <div class="theme-switch" role="group" aria-label="Tema de la interfaz">
+        <button type="button" data-set-theme="light" aria-label="Tema claro" title="Tema claro" aria-pressed="true"><span aria-hidden="true">☀︎</span></button>
+        <button type="button" data-set-theme="dark" aria-label="Tema oscuro" title="Tema oscuro" aria-pressed="false"><span aria-hidden="true">☾</span></button>
+      </div>
+    </nav>
+  </header>
+  <main class="workspace">
+    <aside class="sidebar" aria-label="Configuración del visor">
+      <section class="panel" aria-labelledby="source-section-title">
+        <h2 id="source-section-title">Fuente de información y fecha</h2>
+        <label for="layer">Producto grillado</label>
+        <select id="layer" aria-describedby="product-description product-adjustment" disabled><option>Cargando productos…</option></select>
+        <div class="product-note"><p id="product-description">Selecciona un producto para consultar su descripción.</p><p id="product-adjustment"></p></div>
+        <label for="date">Fecha disponible</label>
+        <div class="date-row">
+          <button type="button" id="previous" class="icon-button" title="Fecha anterior" aria-label="Fecha anterior" disabled>‹</button>
+          <select id="date" aria-describedby="date-info" disabled><option>Sin fechas</option></select>
+          <button type="button" id="next" class="icon-button" title="Fecha siguiente" aria-label="Fecha siguiente" disabled>›</button>
+        </div>
+        <p id="date-info" class="hint">Día calendario de Perú · UTC−5.</p>
+        <button type="button" id="refresh" class="outline-button"><span class="refresh-icon" aria-hidden="true">↻</span> Actualizar catálogo</button>
+      </section>
+      <section class="panel" aria-labelledby="appearance-section-title">
+        <h2 id="appearance-section-title">Apariencia de la información</h2>
+        <form id="style-form">
+          <label for="palette">Escala de colores</label><select id="palette" aria-label="Escala de colores"></select>
+          <div class="two-columns">
+            <div><label for="minimum">Mínimo</label><input id="minimum" type="number" min="0" max="1" step="any" value="0" aria-describedby="style-error" required></div>
+            <div><label for="maximum">Máximo</label><input id="maximum" type="number" min="0" max="1" step="any" value="1" aria-describedby="style-error" required></div>
+          </div>
+          <p class="hint">Rango permitido: 0 a 1 m³/m³.</p>
+          <p id="style-error" class="field-error" role="status" aria-live="polite"></p>
+          <div class="opacity-label"><label for="opacity">Opacidad</label><output id="opacity-value" for="opacity">85 %</output></div>
+          <input id="opacity" type="range" min="0" max="100" value="85">
+          <button id="apply-style" type="submit" class="primary-button">Aplicar</button>
+        </form>
+      </section>
+      <section class="panel" aria-labelledby="coordinates-section-title">
+        <h2 id="coordinates-section-title">Buscar coordenadas</h2>
+        <form id="coordinates-form">
+          <div class="two-columns">
+            <div><label for="latitude">Latitud</label><input id="latitude" type="number" min="-90" max="90" step="any" placeholder="-12.0464" required></div>
+            <div><label for="longitude">Longitud</label><input id="longitude" type="number" min="-180" max="180" step="any" placeholder="-77.0428" required></div>
+          </div>
+          <p class="hint">WGS84 · grados decimales.<br>Sur y oeste con signo negativo.</p>
+          <button type="submit" class="outline-button">Localizar y consultar</button>
+        </form>
+      </section>
+    </aside>
+    <section class="map-panel" aria-label="Visor nacional de humedad del suelo">
+      <div id="map" aria-label="Mapa: haz clic para consultar el valor del píxel"></div>
+      <div id="status" class="status" role="status" aria-live="polite">Cargando información…</div>
+      <section class="source-card" aria-label="Descripción de la variable">
+        <h2 id="source-title">Humedad superficial</h2>
+        <p id="source-description">Contenido volumétrico de agua en los primeros 5 cm del suelo.</p>
+        <p id="source-detail" class="source-detail"></p>
+        <p id="sample-note" class="sample-note" hidden>Datos de ejemplo</p>
+      </section>
+      <section class="legend" id="legend" aria-label="Leyenda del ráster" hidden>
+        <div class="legend-heading"><h2>Humedad volumétrica</h2><span>m³/m³</span></div>
+        <div id="legend-gradient"></div><div class="legend-labels" id="legend-labels"></div>
+        <p>Sin datos: transparente</p>
+      </section>
+    </section>
+  </main>
+  <noscript><p class="noscript-note">Activa JavaScript para usar ATHENA.</p></noscript>
+  <script src="/vendor/leaflet.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

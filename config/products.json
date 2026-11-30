@@ -1,0 +1,26 @@
+{
+  "smap_l4_surface": {
+    "label": "SMAP L4",
+    "description": "Humedad superficial del suelo, correspondiente a los primeros 5 cm. Resolución nominal de 9 km; consulta a paso diario.",
+    "adjustment": "Descripción del ajuste del producto pendiente de definir.",
+    "info_title": "Humedad superficial",
+    "info_description": "Contenido volumétrico de agua en los primeros 5 cm del suelo.",
+    "default_range": [0, 1]
+  },
+  "smap_l4_rootzone": {
+    "label": "SMAP L4 · zona radicular",
+    "description": "Humedad de la zona radicular, correspondiente a 0–100 cm. Resolución nominal de 9 km; consulta a paso diario.",
+    "adjustment": "Descripción del ajuste del producto pendiente de definir.",
+    "info_title": "Humedad de la zona radicular",
+    "info_description": "Contenido volumétrico de agua en la capa de 0 a 100 cm.",
+    "default_range": [0, 1]
+  },
+  "demo_surface": {
+    "label": "SMAP L4 · ejemplo",
+    "description": "Datos sintéticos de ejemplo; no son valores reales de SMAP L4.",
+    "adjustment": "Ajuste: pendiente de definir.",
+    "info_title": "Humedad superficial",
+    "info_description": "Contenido volumétrico de agua en los primeros 5 cm del suelo.",
+    "default_range": [0, 1]
+  }
+}

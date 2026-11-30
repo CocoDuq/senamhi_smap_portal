@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff">
+  <title>Acerca de ATHENA</title><link rel="icon" href="data:,">
+  <script src="/js/theme-init.js"></script><link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="about-page">
+  <header class="topbar">
+    <a class="institutional-logos" href="/" aria-label="ATHENA, inicio del visor">
+      <img class="logo-minam" src="/assets/logo-minam.jpg" alt="Perú · Ministerio del Ambiente" width="137" height="36">
+      <span class="logo-divider" aria-hidden="true"></span>
+      <img class="logo-senamhi" src="/assets/logo-senamhi.svg" alt="Senamhi" width="90" height="40">
+    </a>
+    <div class="platform-name">
+      <p class="athena-wordmark">ATHENA</p>
+      <p class="platform-meaning">Sistema de Análisis y moniToreo de Humedad dEl suelo a nivel NAcional</p>
+      <p class="institution-name">Servicio Nacional de Meteorología e Hidrología del Perú</p>
+    </div>
+    <nav class="header-actions" aria-label="Información y apariencia">
+      <a class="about-link" href="/about.html" aria-current="page">Acerca de</a>
+      <div class="theme-switch" role="group" aria-label="Tema de la interfaz">
+        <button type="button" data-set-theme="light" aria-label="Tema claro" title="Tema claro" aria-pressed="true"><span aria-hidden="true">☀︎</span></button>
+        <button type="button" data-set-theme="dark" aria-label="Tema oscuro" title="Tema oscuro" aria-pressed="false"><span aria-hidden="true">☾</span></button>
+      </div>
+    </nav>
+  </header>
+  <main class="about-main">
+    <section class="about-hero">
+      <span class="eyebrow">Humedad del suelo a nivel nacional</span><h1>ATHENA</h1>
+      <p class="about-acronym">Sistema de <b>A</b>nálisis y moni<b>T</b>oreo de <b>H</b>umedad d<b>E</b>l suelo a nivel <b>NA</b>cional</p>
+      <p class="about-lead">Una plataforma para explorar la distribución diaria de la humedad del suelo en el Perú y consultar su valor en cualquier ubicación con cobertura.</p>
+      <a class="primary-button open-viewer" href="/">Ingresar al visor <span aria-hidden="true">↗</span></a>
+    </section>
+    <section class="about-grid" aria-label="Funciones de ATHENA">
+      <article><span class="feature-number">01</span><h2>Consultar</h2><p>Selecciona un producto y una fecha. Haz clic en el mapa o ingresa coordenadas para consultar el píxel correspondiente, en m³/m³.</p></article>
+      <article><span class="feature-number">02</span><h2>Visualizar</h2><p>Ajusta la escala de colores, su intervalo y la opacidad. Combina la información con mapas de calles, imágenes satelitales y capas de referencia.</p></article>
+      <article><span class="feature-number">03</span><h2>Ampliar</h2><p>La estructura modular permite incorporar nuevos productos, indicadores y herramientas de cálculo conforme se definan sus métodos y fuentes.</p></article>
+    </section>
+    <section class="about-method">
+      <div><span class="eyebrow">Fuente inicial</span><h2>SMAP L4 · humedad superficial</h2></div>
+      <div><p>La variable inicial representa el contenido volumétrico de agua en los primeros 5 cm del suelo. SMAP L4 combina modelación y asimilación de observaciones satelitales, con una resolución nominal de 9 km.</p><p>Los datos de origen tienen una frecuencia de 3 horas. El proceso diario considera el día calendario peruano (UTC−5) y pondera la participación temporal de los intervalos de borde. El prorrateo supone un valor uniforme dentro de cada intervalo de 3 horas.</p><p>El valor consultado corresponde al píxel del producto. Aumentar el zoom no aumenta su resolución espacial. La descripción del ajuste de cada producto se publicará en su ficha.</p></div>
+    </section>
+    <section class="about-method about-notes">
+      <div><span class="eyebrow">Lectura de la información</span><h2>Unidades y alcance</h2></div>
+      <div><p>Una humedad de 0.30 m³/m³ equivale a 30 % de contenido volumétrico de agua. Los colores representan valores absolutos; por sí solos no establecen categorías de sequía ni de saturación.</p><p>Las fechas disponibles dependen de los archivos publicados y de la latencia de las fuentes. Un píxel sin cobertura válida se muestra como «Sin datos».</p><p>La distribución de prueba incluye datos sintéticos identificados como ejemplo. Deben sustituirse por los productos procesados antes de utilizar la información para decisiones operativas.</p><a class="method-link" href="https://nsidc.org/data/spl4smgp/versions/8" target="_blank" rel="noopener noreferrer">Consultar la documentación de SMAP L4 ↗</a></div>
+    </section>
+  </main>
+  <script type="module">import {initTheme} from '/js/theme.js'; initTheme();</script>
+</body>
+</html>

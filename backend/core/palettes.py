@@ -1,0 +1,23 @@
+"""Una sola definición para las teselas y la leyenda del navegador."""
+import numpy as np
+
+PALETTES = {
+    'suelo': {'title': 'Tierra y agua', 'colors': ['#b96532', '#e9b45a', '#f4e9b8', '#88c9b7', '#278f9e', '#154d75']},
+    'viridis': {'title': 'Viridis', 'colors': ['#440154', '#414487', '#2a788e', '#22a884', '#7ad151', '#fde725']},
+    'azules': {'title': 'Azules', 'colors': ['#f7fbff', '#c6dbef', '#6baed6', '#2171b5', '#08306b']},
+    'cividis': {'title': 'Cividis', 'colors': ['#00224e', '#35456c', '#666970', '#958f78', '#c7b866', '#fee838']},
+    'turbo': {'title': 'Turbo', 'colors': ['#30123b', '#466be3', '#28bbec', '#32f298', '#a4fc3b', '#f9ba38', '#e4460a', '#7a0403']},
+    'verdes_azules': {'title': 'Verdes y azules', 'colors': ['#f7fcf0', '#ccebc5', '#7bccc4', '#43a2ca', '#0868ac', '#084081']},
+}
+
+
+def colorize(values, palette, vmin, vmax):
+    if palette not in PALETTES or not np.isfinite([vmin, vmax]).all() or vmin >= vmax:
+        raise ValueError('Paleta o límites de escala inválidos')
+    colors = np.array([[int(c[i:i+2], 16) for i in (1, 3, 5)]
+                       for c in PALETTES[palette]['colors']], dtype=float)
+    valid = np.isfinite(values)
+    scaled = np.clip(np.nan_to_num((values-vmin)/(vmax-vmin)), 0, 1)
+    rgb = np.stack([np.interp(scaled, np.linspace(0, 1, len(colors)), colors[:, i])
+                    for i in range(3)], axis=-1).astype('uint8')
+    return np.concatenate([rgb, (valid * 255).astype('uint8')[..., None]], axis=-1)

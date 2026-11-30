@@ -1,0 +1,16 @@
+[Unit]
+Description=Portal de humedad de suelo
+After=network-online.target
+
+[Service]
+Type=simple
+User=portal
+WorkingDirectory=/srv/senamhi-smap
+ExecStart=/srv/senamhi-smap/.venv/bin/python manage.py serve
+Restart=on-failure
+RestartSec=5
+Environment=HOST=127.0.0.1
+Environment=PORT=8000
+
+[Install]
+WantedBy=multi-user.target

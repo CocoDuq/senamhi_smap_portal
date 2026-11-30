@@ -1,0 +1,8 @@
+numpy>=1.26,<3
+rasterio>=1.4,<2
+pyproj>=3.6,<4
+h5py>=3.11,<4
+fiona>=1.10,<2
+Pillow>=10.4,<14
+earthaccess>=0.15,<2
+tzdata>=2025.1
