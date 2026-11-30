@@ -130,7 +130,7 @@ MIN_DAILY_COVERAGE=1.0
 
 `DATA_DIR` puede ser una ruta absoluta, por ejemplo `D:/HumedadSuelo/datos`. Una ruta relativa se interpreta desde la raíz del proyecto. Evita compartir `.env`. Si la contraseña contiene `#` o espacios, puedes poner el valor completo entre comillas. No escribas credenciales en los archivos JavaScript.
 
-Con `BASEMAP_URL=auto`, el fondo CARTO acompaña el tema claro u oscuro. El selector bajo el zoom permite elegir calles OpenStreetMap, satélite Esri, NASA Blue Marble o fondo neutro. Para trabajar sin proveedores externos, configura `BASEMAP_URL=`; el límite nacional, las teselas del ráster y la consulta seguirán funcionando localmente. Una URL propia conserva la configuración anterior. Para publicación de alto tráfico, utiliza un proveedor adecuado y conserva sus atribuciones y condiciones de uso.
+Con `BASEMAP_URL=auto`, OpenStreetMap es el fondo predeterminado en ambos temas. El selector bajo el zoom también ofrece satélite Esri, NASA Blue Marble y fondo neutro. Para trabajar sin proveedores externos, configura `BASEMAP_URL=`; el límite nacional, las teselas del ráster y la consulta seguirán funcionando localmente. Una URL propia permite seleccionar un fondo personalizado. Para publicación de alto tráfico, utiliza un proveedor adecuado y conserva sus atribuciones y condiciones de uso.
 
 Guía detallada: [Credenciales y consumo de SMAP](docs/SMAP_Y_CREDENCIALES.md).
 

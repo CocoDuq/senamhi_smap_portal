@@ -58,8 +58,7 @@ El selector está dentro del mapa, debajo del zoom:
 
 | Opción | Fuente | Alcance |
 |---|---|---|
-| Mapa claro / oscuro | CARTO y OpenStreetMap | Acompaña el tema |
-| Calles | OpenStreetMap | Calles y lugares |
+| Calles | OpenStreetMap | Fondo predeterminado en ambos temas |
 | Satélite | Esri World Imagery | Mosaico de referencia |
 | NASA Blue Marble | NASA GIBS | Imagen de referencia estática |
 | Sin mapa base | Local | Fondo neutro |

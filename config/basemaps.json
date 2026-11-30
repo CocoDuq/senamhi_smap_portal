@@ -1,13 +1,5 @@
 [
   {
-    "id": "automatic",
-    "name": "Mapa claro / oscuro",
-    "light_url": "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png",
-    "dark_url": "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
-    "attribution": "© OpenStreetMap contributors · © CARTO",
-    "max_zoom": 19
-  },
-  {
     "id": "streets",
     "name": "Calles · OpenStreetMap",
     "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",

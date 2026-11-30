@@ -37,7 +37,7 @@ Este límite es de referencia y no representa una validación cartográfica inst
 
 La demostración distribuida es sintética y no contiene granulados reales NASA. Cuando utilices SPL4SMGP v8, cita al proveedor según [la página del producto](https://nsidc.org/data/spl4smgp/versions/8), DOI [10.5067/T5RUATAQREF8](https://doi.org/10.5067/T5RUATAQREF8), indicando periodo y subconjunto utilizados.
 
-Los mapas base se consultan mediante servicios externos: [OpenStreetMap](https://www.openstreetmap.org/copyright), [CARTO](https://carto.com/attributions), [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) y [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/). Se conservan atribuciones; no se incluyen sus teselas en la distribución ni se descargan masivamente. OpenStreetMap tiene su propia [política de teselas](https://operations.osmfoundation.org/policies/tiles/). Los mosaicos satelitales son fondos de referencia, independientes de la fecha de SMAP. Las URLs están en `config/basemaps.json`.
+Los mapas base se consultan mediante servicios externos: [OpenStreetMap](https://www.openstreetmap.org/copyright), [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) y [NASA GIBS](https://nasa-gibs.github.io/gibs-api-docs/). Se conservan atribuciones; no se incluyen sus teselas en la distribución ni se descargan masivamente. OpenStreetMap tiene su propia [política de teselas](https://operations.osmfoundation.org/policies/tiles/). Los mosaicos satelitales son fondos de referencia, independientes de la fecha de SMAP. Las URLs están en `config/basemaps.json`.
 
 ## Identidad institucional y tipografía
 

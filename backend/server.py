@@ -75,7 +75,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/config':
             basemaps = json.loads((ROOT/'config/basemaps.json').read_text(encoding='utf-8'))
             base_url = os.getenv('BASEMAP_URL', 'auto').strip()
-            default_base = 'automatic'
+            default_base = 'streets'
             if not base_url:
                 basemaps = [item for item in basemaps if item['id'] == 'blank']
                 default_base = 'blank'
