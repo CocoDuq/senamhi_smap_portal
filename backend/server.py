@@ -9,8 +9,9 @@ import threading
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
+import fiona
 from .core import catalog
-from .core.config import FRONTEND, HOST, PORT, TIMEZONE, ROOT
+from .core.config import FRONTEND, HOST, PORT, TIMEZONE, ROOT, data_path
 from .core.palettes import PALETTES
 from .services.point import query_point
 from .services.tiles import render as render_tile
@@ -26,6 +27,18 @@ EXTRA_ROUTES = {}
 def cached_tile(path, stamp, z, x, y, palette, vmin, vmax):
     # stamp invalida la caché si se reemplaza un archivo fuera del publicador.
     return render_tile(path, stamp, z, x, y, palette, vmin, vmax)
+
+
+@lru_cache(maxsize=1)
+def basin_index(path, revision):
+    basins = []
+    with fiona.open(path) as source:
+        for feature in source:
+            name = (feature.properties.get('Nombre') or '').strip()
+            if name and feature.geometry:
+                west, south, east, north = fiona.bounds(feature)
+                basins.append({'name': name, 'bounds': [[south, west], [north, east]]})
+    return basins
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -94,6 +107,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({'layers': catalog.layers(), 'vectors': vectors})
         if path == '/api/point':
             return self.json(query_point(params['layer'], params['date'], float(params['lat']), float(params['lon'])))
+        if path == '/api/basins':
+            file = data_path('vectors/cuencas.geojson')
+            return self.json(basin_index(file, file.stat().st_mtime_ns))
         if path == '/api/modules':
             return self.json([m.INFO for m in MODULES])
         if path in EXTRA_ROUTES:

@@ -104,6 +104,40 @@ async function loadCatalog() {
   }
 }
 
+async function loadBasinSearch() {
+  const select = element('basin');
+  try {
+    const basins = await request('/api/basins');
+    basins.sort((a, b) => a.name.localeCompare(b.name, 'es-PE', {numeric: true}));
+    const totals = new Map();
+    const occurrences = new Map();
+    for (const {name} of basins) totals.set(name, (totals.get(name) || 0) + 1);
+    const items = basins.map(({name}, index) => {
+      const number = (occurrences.get(name) || 0) + 1;
+      occurrences.set(name, number);
+      return {value: String(index), label: totals.get(name) > 1 ? `${name} (${number})` : name};
+    });
+    options(select, [{value: '', label: 'Selecciona una unidad hidrográfica'}, ...items], '');
+    select.disabled = !items.length;
+    if (!items.length) element('basin-status').textContent = 'No hay unidades hidrográficas disponibles.';
+    select.addEventListener('change', () => {
+      if (!select.value) return;
+      resetPointSearch();
+      view.fitBasin(basins[Number(select.value)].bounds);
+    });
+  } catch {
+    options(select, [], '');
+    element('basin-status').textContent = 'No se pudieron cargar las unidades hidrográficas.';
+  }
+}
+
+function resetPointSearch() {
+  activePointRequest?.abort();
+  pointSequence++;
+  view.clearPoint();
+  status('');
+}
+
 async function start() {
   initTheme();
   config = await request('/api/config'); view = createMap(config);
@@ -134,10 +168,17 @@ async function start() {
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return status('Coordenadas fuera de rango.', true);
     inspect(lat, lon, true);
   });
+  element('national-view').disabled = false;
+  element('national-view').addEventListener('click', () => {
+    element('basin').value = '';
+    resetPointSearch();
+    view.fit();
+  });
   view.map.on('click', event => inspect(event.latlng.lat, event.latlng.lng));
   element('refresh').addEventListener('click', () => loadCatalog().catch(error => status(error.message, true)));
   document.addEventListener('raster-error', () => status('No se pudo dibujar el ráster. Revisa la conexión y el registro de Python.', true));
   document.addEventListener('basemap-error', () => status('El mapa base no respondió. Puedes elegir otro desde el control de capas.', true));
   await loadCatalog();
+  await loadBasinSearch();
 }
 start().catch(error => status('No se pudo iniciar ATHENA: ' + error.message, true));

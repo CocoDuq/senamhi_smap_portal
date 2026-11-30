@@ -62,7 +62,15 @@
         </form>
       </section>
       <section class="panel" aria-labelledby="coordinates-section-title">
-        <h2 id="coordinates-section-title">Buscar coordenadas</h2>
+        <h2 id="coordinates-section-title">Buscador</h2>
+        <button id="national-view" type="button" class="outline-button" disabled>Regresar a la vista nacional</button>
+        <div class="basin-search">
+          <label for="basin">Buscador por Unidad Hidrográfica</label>
+          <select id="basin" aria-describedby="basin-status" disabled>
+            <option value="">Cargando unidades hidrográficas…</option>
+          </select>
+          <p id="basin-status" class="field-error" role="status"></p>
+        </div>
         <form id="coordinates-form">
           <div class="two-columns">
             <div><label for="latitude">Latitud</label><input id="latitude" type="number" min="-90" max="90" step="any" placeholder="-12.0464" required></div>

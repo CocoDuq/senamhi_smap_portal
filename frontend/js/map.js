@@ -120,6 +120,12 @@ export function createMap(config) {
 
   return {
     map, fit,
+    fitBasin(bounds) { map.fitBounds(bounds, {padding: [25, 25]}); },
+    clearPoint() {
+      map.closePopup();
+      if (marker) map.removeLayer(marker);
+      marker = null; selected = null;
+    },
     closePopup() { map.closePopup(); },
     clearRaster() { rasterGroup.clearLayers(); raster = null; },
     setRaster(layer, date, style, revision) {
