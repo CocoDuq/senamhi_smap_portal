@@ -3,6 +3,7 @@ import logging
 import os
 import re
 from collections import OrderedDict
+from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache, partial
 from pathlib import Path
@@ -43,6 +44,45 @@ class Busy(Exception):
 
 class AnalysisError(ValueError):
     pass
+
+
+@dataclass(frozen=True)
+class GranuleFile:
+    url: str
+    provider: str
+
+
+def download_files(earthaccess, files, folder):
+    paths = earthaccess.download([file.url for file in files], provider=files[0].provider,
+                                 access='https', local_path=folder, threads=min(2, len(files)))
+    expected = {Path(urlsplit(file.url).path).name for file in files}
+    downloaded = [Path(path) for path in paths if isinstance(path, (str, Path)) and Path(path).is_file()]
+    if {path.name for path in downloaded} != expected:
+        raise OSError('Faltan archivos HDF5 en la descarga')
+    return downloaded
+
+
+def access_status(error):
+    for cause in (error, error.__cause__, error.__context__):
+        if cause is None:
+            continue
+        response = getattr(cause, 'response', None)
+        code = getattr(response, 'status_code', None) or getattr(cause, 'status', None)
+        if code is None:
+            found = re.search(r'Status code:\s*([45]\d\d)', str(cause), re.IGNORECASE)
+            code = int(found[1]) if found else None
+        if isinstance(code, int):
+            return code
+    return None
+
+
+def download_error(error):
+    status = access_status(error)
+    LOG.warning('Descarga de granulado SMAP fallida: %s (HTTP %s)', type(error).__name__, status or 'sin código')
+    if status in (401, 403) or type(error).__name__ == 'EulaNotAccepted':
+        return AnalysisError('NSIDC denegó el acceso a los archivos SMAP. Verifica que la cuenta Earthdata del servidor tenga acceso autorizado al producto.')
+    suffix = f' (HTTP {status})' if status else ''
+    return AnalysisError(f'No se pudo descargar el archivo SMAP por HTTPS{suffix}. Inténtalo de nuevo.')
 
 
 def validate_scope(scope):
@@ -174,13 +214,16 @@ def granule_index(earthaccess, start, end):
     major = int(os.getenv('SMAP_VERSION', '008'))
     for granule in smap.search_granules(earthaccess, start, end):
         for link in granule.data_links(access='https'):
+            source = urlsplit(link)
+            if source.scheme != 'https' or 'opendap' in (source.netloc + source.path).lower():
+                continue
             try:
-                center, science, generation = smap.file_info(urlsplit(link).path)
+                center, science, generation = smap.file_info(source.path)
             except ValueError:
                 continue
             key = science, generation
             if int(science[2]) == major and (center not in selected or key > selected[center][0]):
-                selected[center] = (key, granule)
+                selected[center] = (key, GranuleFile(link, granule['meta']['provider-id']))
             break
     return sorted(selected.items())
 
@@ -227,9 +270,10 @@ def compute_series(layer, dates, records, lat, lon, directory, progress):
             if granules and len({key[0] for _, key, _ in granules}) == 1 and hours >= (end - start).total_seconds() / 3600 * coverage - 1e-8:
                 if directory:
                     with TemporaryDirectory(prefix='athena-raw-') as raw:
-                        downloads = earthaccess.download([g for _, _, g in granules], local_path=raw, threads=2)
-                        if len(downloads) != len(granules):
-                            raise RuntimeError('Descarga incompleta')
+                        try:
+                            download_files(earthaccess, [g for _, _, g in granules], raw)
+                        except Exception as exc:
+                            raise download_error(exc) from exc
                         def register(_layer, date, path, metadata):
                             produced[date] = (path, metadata)
                         publish = partial(publish_array, folder=Path(directory.name), register=register)
@@ -271,7 +315,8 @@ class PointGranules:
     def read(self, granule):
         if self.streaming:
             try:
-                [remote] = self.earthaccess.open([granule], open_kwargs={'block_size': 262144, 'cache_type': 'blockcache'})
+                [remote] = self.earthaccess.open([granule.url], provider=granule.provider, access='https',
+                                                 open_kwargs={'block_size': 262144, 'cache_type': 'blockcache'})
                 with remote:
                     return read_cell(remote, self.variable, self.cell)
             except AnalysisError:
@@ -281,13 +326,12 @@ class PointGranules:
                 LOG.warning('Lectura remota de SMAP no disponible (%s), se usará descarga temporal.', type(exc).__name__)
         try:
             with TemporaryDirectory(prefix='athena-point-') as folder:
-                [path] = self.earthaccess.download([granule], local_path=folder, threads=1)
+                [path] = download_files(self.earthaccess, [granule], folder)
                 return read_cell(path, self.variable, self.cell)
         except AnalysisError:
             raise
         except Exception as exc:
-            LOG.warning('Descarga temporal de granulado SMAP para consulta puntual: %s', type(exc).__name__)
-            raise AnalysisError('Earthdata no permitió leer ni descargar los archivos necesarios para el periodo. Inténtalo de nuevo.') from exc
+            raise download_error(exc) from exc
 
 
 def read_cell(file, variable, cell):
