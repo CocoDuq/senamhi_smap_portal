@@ -80,7 +80,9 @@ def main():
                     page.goto(base, wait_until='networkidle'); ready(page)
                     assert page.title().startswith('ATHENA')
                     assert page.locator('.sidebar > .panel > summary').all_text_contents() == [
-                        'Fuente de información', 'Localización', 'Monitoreo diario', 'Apariencia del mapa']
+                        'Fuente de información', 'Monitoreo diario', 'Análisis temporal', 'Localización']
+                    page.locator('#startup-loader').wait_for(state='hidden')
+                    page.locator('#map-appearance > summary').click()
                     assert page.locator('.institutional-logos img').evaluate_all('(a)=>a.every(i=>i.naturalWidth>0)')
                     auto_max = page.locator('#maximum').input_value()
                     assert page.locator('#legend-labels span').all_text_contents() == [

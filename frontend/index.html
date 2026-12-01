@@ -30,28 +30,47 @@
       </div>
     </nav>
   </header>
-  <main class="workspace">
+  <div id="startup-loader" class="startup-loader" role="status" aria-live="polite">
+    <div class="startup-logo" aria-hidden="true">
+      <img class="startup-logo-white" src="/assets/logo-senamhi-loading.svg" alt="" width="230" height="112">
+      <img class="startup-logo-color" src="/assets/logo-senamhi-loading.svg" alt="" width="230" height="112">
+    </div>
+    <p>Cargando ATHENA…</p>
+  </div>
+  <main class="workspace" aria-busy="true">
     <aside class="sidebar" aria-label="Configuración del visor">
       <details class="panel" open>
         <summary>Fuente de información</summary>
         <label for="layer">Producto grillado</label>
         <select id="layer" aria-describedby="product-description product-adjustment" disabled><option>Cargando productos…</option></select>
         <div class="product-note"><p id="product-description">Selecciona un producto para consultar su descripción.</p><p id="product-adjustment"></p></div>
-        <details class="panel-subsection" id="temporal-section">
-          <summary>Análisis temporal</summary>
-          <div class="two-columns">
-            <div><label for="temporal-start">Fecha inicial</label><input id="temporal-start" type="date" required disabled></div>
-            <div><label for="temporal-end">Fecha final</label><input id="temporal-end" type="date" required disabled></div>
-          </div>
-          <p class="hint">Hasta 90 días calendario, incluidas ambas fechas.</p>
-          <p id="temporal-status" class="hint" role="status"></p>
-          <button id="temporal-series" class="outline-button" type="button" aria-expanded="false" aria-controls="temporal-options" disabled>Serie temporal</button>
-          <div id="temporal-options" hidden>
-            <button id="temporal-view" class="outline-button" type="button" aria-pressed="false">Solo visualizar la serie temporal</button>
-            <button id="temporal-publish" class="outline-button" type="button" aria-pressed="false" aria-describedby="temporal-publish-note">Incorporar las capas diarias al monitoreo</button>
-            <p id="temporal-publish-note" class="hint">Descarga y procesa los mapas del periodo. Puede tardar más y reemplaza el periodo incorporado en esta sesión.</p>
-          </div>
-        </details>
+      </details>
+      <details class="panel" open>
+        <summary>Monitoreo diario</summary>
+        <label for="date">Fecha disponible</label>
+        <div class="date-row">
+          <button type="button" id="previous" class="icon-button" title="Fecha anterior" aria-label="Fecha anterior" disabled>‹</button>
+          <select id="date" aria-describedby="date-info" disabled><option>Sin fechas</option></select>
+          <button type="button" id="next" class="icon-button" title="Fecha siguiente" aria-label="Fecha siguiente" disabled>›</button>
+        </div>
+        <p id="date-info" class="hint">Día calendario de Perú · UTC−5.</p>
+        <button type="button" id="refresh" class="outline-button"><span class="refresh-icon" aria-hidden="true">↻</span> Actualizar catálogo</button>
+        <button type="button" id="clear-period" class="outline-button" hidden>Retirar periodo y conservar la última fecha</button>
+      </details>
+      <details class="panel" id="temporal-section">
+        <summary>Análisis temporal</summary>
+        <div class="two-columns">
+          <div><label for="temporal-start">Fecha inicial</label><input id="temporal-start" type="date" required disabled></div>
+          <div><label for="temporal-end">Fecha final</label><input id="temporal-end" type="date" required disabled></div>
+        </div>
+        <p class="hint">Hasta 90 días calendario, incluidas ambas fechas.</p>
+        <p id="temporal-status" class="hint" role="status"></p>
+        <button id="temporal-series" class="outline-button" type="button" aria-expanded="false" aria-controls="temporal-options" disabled>Serie temporal</button>
+        <div id="temporal-options" hidden>
+          <button id="temporal-view" class="outline-button" type="button" aria-pressed="false">Solo visualizar la serie temporal</button>
+          <button id="temporal-publish" class="outline-button" type="button" aria-pressed="false" aria-describedby="temporal-publish-note">Incorporar las capas diarias al monitoreo</button>
+          <p id="temporal-publish-note" class="hint">Descarga y procesa los mapas del periodo. Puede tardar más y reemplaza el periodo incorporado en esta sesión.</p>
+        </div>
       </details>
       <details class="panel" open>
         <summary>Localización</summary>
@@ -79,19 +98,10 @@
           <p id="basin-status" class="field-error" role="status"></p>
         </div>
       </details>
-      <details class="panel" open>
-        <summary>Monitoreo diario</summary>
-        <label for="date">Fecha disponible</label>
-        <div class="date-row">
-          <button type="button" id="previous" class="icon-button" title="Fecha anterior" aria-label="Fecha anterior" disabled>‹</button>
-          <select id="date" aria-describedby="date-info" disabled><option>Sin fechas</option></select>
-          <button type="button" id="next" class="icon-button" title="Fecha siguiente" aria-label="Fecha siguiente" disabled>›</button>
-        </div>
-        <p id="date-info" class="hint">Día calendario de Perú · UTC−5.</p>
-        <button type="button" id="refresh" class="outline-button"><span class="refresh-icon" aria-hidden="true">↻</span> Actualizar catálogo</button>
-        <button type="button" id="clear-period" class="outline-button" hidden>Retirar periodo y conservar la última fecha</button>
-      </details>
-      <details class="panel" open>
+    </aside>
+    <section class="map-panel" aria-label="Visor nacional de humedad del suelo">
+      <div id="map" aria-label="Mapa: haz clic para consultar el valor del píxel"></div>
+      <details class="map-appearance" id="map-appearance">
         <summary>Apariencia del mapa</summary>
         <fieldset class="appearance-mode" aria-label="Modo de visualización">
           <label><input type="radio" name="appearance-mode" value="humedad_continua" checked> Unidades volumétricas (m³/m³)</label>
@@ -112,9 +122,6 @@
           <button id="apply-style" type="submit" class="primary-button">Aplicar</button>
         </form>
       </details>
-    </aside>
-    <section class="map-panel" aria-label="Visor nacional de humedad del suelo">
-      <div id="map" aria-label="Mapa: haz clic para consultar el valor del píxel"></div>
       <div id="status" class="status" role="status" aria-live="polite">Cargando información…</div>
       <section class="source-card" aria-label="Descripción de la variable">
         <h2 id="source-title">Humedad superficial</h2>
@@ -129,7 +136,7 @@
       </section>
     </section>
   </main>
-  <noscript><p class="noscript-note">Activa JavaScript para usar ATHENA.</p></noscript>
+  <noscript><style>#startup-loader{display:none}</style><p class="noscript-note">Activa JavaScript para usar ATHENA.</p></noscript>
   <script src="/vendor/leaflet.js"></script>
   <script type="module" src="/js/app.js"></script>
 </body>

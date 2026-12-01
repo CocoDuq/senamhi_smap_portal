@@ -132,6 +132,15 @@ export function createMap(config) {
 
   return {
     map, fit,
+    waitForVisibleTiles() {
+      const pending = [];
+      map.eachLayer(layer => {
+        if (layer instanceof L.GridLayer && layer.isLoading()) {
+          pending.push(new Promise(resolve => layer.once('load remove', resolve)));
+        }
+      });
+      return Promise.all(pending);
+    },
     clearBoundary,
     setBoundaries(id, title, geojson) {
       const items = [];

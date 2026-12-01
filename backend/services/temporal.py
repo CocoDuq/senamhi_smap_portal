@@ -30,6 +30,7 @@ from ..processing.rasters import publish_array
 from ..processing.vectors import boundary_geometries
 from .history import history
 from .point import sample_point, validate_point
+from .range_file import RangeFile
 
 VARIABLES = {'smap_l4_surface': 'sm_surface', 'smap_l4_rootzone': 'sm_rootzone'}
 LOCK = Lock()
@@ -309,8 +310,14 @@ def read_remote_cell(earthaccess, variable, cell, granule):
         [remote] = earthaccess.open([granule.url], provider=granule.provider, access='https',
                                     open_kwargs={'block_size': 262144, 'cache_type': 'blockcache'})
         with remote:
-            if not remote.seekable():
-                raise AnalysisError('Earthdata no permite la lectura parcial del archivo SMAP necesaria para este píxel.')
+            if remote.seekable():
+                return read_cell(remote, variable, cell)
+    except AnalysisError:
+        raise
+    except Exception as exc:
+        LOG.warning('Lectura SMAP con Earthaccess.open fallida: %s. Se probarán rangos HTTPS.', type(exc).__name__)
+    try:
+        with earthaccess.get_requests_https_session() as session, RangeFile(session, granule.url) as remote:
             return read_cell(remote, variable, cell)
     except AnalysisError:
         raise

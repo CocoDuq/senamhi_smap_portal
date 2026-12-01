@@ -285,5 +285,24 @@ async function start() {
   document.addEventListener('basemap-error', () => status('El mapa base no respondió. Puedes elegir otro en Capas y mapas base, debajo del zoom.', true));
   await loadCatalog();
   await Promise.all(boundarySearches.map(loadBoundarySearch));
+  await view.waitForVisibleTiles();
 }
-start().catch(error => status('No se pudo iniciar ATHENA: ' + error.message, true));
+
+async function initialize() {
+  let deadline;
+  const timeout = new Promise((_, reject) => {
+    deadline = setTimeout(() => reject(new Error('la carga inicial está tardando más de lo previsto.')), 45000);
+  });
+  const minimum = new Promise(resolve => setTimeout(resolve, 720));
+  try {
+    await Promise.race([Promise.all([start(), minimum]), timeout]);
+  } catch (error) {
+    status('No se pudo completar la carga de ATHENA: ' + error.message, true);
+    await minimum;
+  } finally {
+    clearTimeout(deadline);
+    element('startup-loader').hidden = true;
+    document.querySelector('.workspace').setAttribute('aria-busy', 'false');
+  }
+}
+initialize();
