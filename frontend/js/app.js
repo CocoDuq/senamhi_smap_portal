@@ -282,7 +282,7 @@ async function start() {
     }
   });
   document.addEventListener('raster-error', () => status('No se pudo dibujar el ráster. Revisa la conexión y el registro de Python.', true));
-  document.addEventListener('basemap-error', () => status('El mapa base no respondió. Puedes elegir otro desde Apariencia del mapa.', true));
+  document.addEventListener('basemap-error', () => status('El mapa base no respondió. Puedes elegir otro en Capas y mapas base, debajo del zoom.', true));
   await loadCatalog();
   await Promise.all(boundarySearches.map(loadBoundarySearch));
 }

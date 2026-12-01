@@ -42,7 +42,37 @@ export function createMap(config) {
   const layerControl = L.control.layers(baseChoices, {'Humedad del suelo': rasterGroup}, {
     position: 'topright', collapsed: false, sortLayers: false,
   }).addTo(map);
-  document.getElementById('sidebar-layers').append(layerControl.getContainer());
+  // Apertura explícita mediante botón, sin cambios de estado al pasar el ratón.
+  layerControl.options.collapsed = true;
+  layerControl.collapse();
+  const toggle = layerControl.getContainer().querySelector('.leaflet-control-layers-toggle');
+  toggle.setAttribute('title', 'Capas y mapas base');
+  toggle.setAttribute('aria-label', 'Capas y mapas base');
+  toggle.setAttribute('aria-expanded', 'false');
+  L.DomEvent.off(toggle, 'click keydown');
+  function setLayerControlOpen(open) {
+    open ? layerControl.expand() : layerControl.collapse();
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? '×' : '';
+  }
+  L.DomEvent.on(toggle, 'click', event => {
+    L.DomEvent.stop(event);
+    setLayerControlOpen(toggle.getAttribute('aria-expanded') !== 'true');
+  });
+  L.DomEvent.on(toggle, 'keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      L.DomEvent.stop(event);
+      setLayerControlOpen(toggle.getAttribute('aria-expanded') !== 'true');
+    }
+  });
+  document.addEventListener('click', event => {
+    if (!layerControl.getContainer().contains(event.target)) setLayerControlOpen(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
+      setLayerControlOpen(false); toggle.focus();
+    }
+  });
   function sectionHeadings() {
     for (const [selector, title] of [['.leaflet-control-layers-base', 'Mapas base'], ['.leaflet-control-layers-overlays', 'Información y referencias']]) {
       const container = layerControl.getContainer().querySelector(selector);

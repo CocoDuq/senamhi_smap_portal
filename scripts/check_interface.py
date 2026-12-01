@@ -79,7 +79,8 @@ def main():
                     page = new_page(viewport={'width': 1440, 'height': 960}, color_scheme='light')
                     page.goto(base, wait_until='networkidle'); ready(page)
                     assert page.title().startswith('ATHENA')
-                    assert page.locator('.sidebar .panel').count() == 3
+                    assert page.locator('.sidebar > .panel > summary').all_text_contents() == [
+                        'Fuente de información', 'Localización', 'Monitoreo diario', 'Apariencia del mapa']
                     assert page.locator('.institutional-logos img').evaluate_all('(a)=>a.every(i=>i.naturalWidth>0)')
                     auto_max = page.locator('#maximum').input_value()
                     assert page.locator('#legend-labels span').all_text_contents() == [
@@ -105,7 +106,7 @@ def main():
                     capture(page, 'athena-dark')
                     page.reload(wait_until='networkidle'); ready(page)
                     assert page.locator('html').get_attribute('data-theme') == 'dark'
-                    page.locator('#map-layers-section > summary').click()
+                    page.locator('.leaflet-control-layers-toggle').click()
                     page.wait_for_selector('.leaflet-control-layers-expanded')
                     humidity = page.locator('.leaflet-control-layers-overlays label').filter(has_text='Humedad del suelo').locator('input')
                     humidity.uncheck()
@@ -139,8 +140,8 @@ def main():
                     page.select_option('#layer', 'smap_l4_surface')
                     assert page.locator('#date option').count() == 1
                     assert '0 y 5 cm' in page.locator('#product-description').inner_text()
-                    if page.locator('#map-layers-section').get_attribute('open') is None:
-                        page.locator('#map-layers-section > summary').click()
+                    if page.locator('.leaflet-control-layers-toggle').get_attribute('aria-expanded') != 'true':
+                        page.locator('.leaflet-control-layers-toggle').click()
                     page.wait_for_selector('.leaflet-control-layers-expanded')
                     hydro = page.locator('.leaflet-control-layers-overlays label').filter(has_text='Límite hidrográfico de prueba').locator('input')
                     hydro.check(); assert hydro.is_checked()

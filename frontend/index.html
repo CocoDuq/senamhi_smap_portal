@@ -33,6 +33,27 @@
   <main class="workspace">
     <aside class="sidebar" aria-label="Configuración del visor">
       <details class="panel" open>
+        <summary>Fuente de información</summary>
+        <label for="layer">Producto grillado</label>
+        <select id="layer" aria-describedby="product-description product-adjustment" disabled><option>Cargando productos…</option></select>
+        <div class="product-note"><p id="product-description">Selecciona un producto para consultar su descripción.</p><p id="product-adjustment"></p></div>
+        <details class="panel-subsection" id="temporal-section">
+          <summary>Análisis temporal</summary>
+          <div class="two-columns">
+            <div><label for="temporal-start">Fecha inicial</label><input id="temporal-start" type="date" required disabled></div>
+            <div><label for="temporal-end">Fecha final</label><input id="temporal-end" type="date" required disabled></div>
+          </div>
+          <p class="hint">Hasta 90 días calendario, incluidas ambas fechas.</p>
+          <p id="temporal-status" class="hint" role="status"></p>
+          <button id="temporal-series" class="outline-button" type="button" aria-expanded="false" aria-controls="temporal-options" disabled>Serie temporal</button>
+          <div id="temporal-options" hidden>
+            <button id="temporal-view" class="outline-button" type="button" aria-pressed="false">Solo visualizar la serie temporal</button>
+            <button id="temporal-publish" class="outline-button" type="button" aria-pressed="false" aria-describedby="temporal-publish-note">Incorporar las capas diarias al monitoreo</button>
+            <p id="temporal-publish-note" class="hint">Descarga y procesa los mapas del periodo. Puede tardar más y reemplaza el periodo incorporado en esta sesión.</p>
+          </div>
+        </details>
+      </details>
+      <details class="panel" open>
         <summary>Localización</summary>
         <button id="national-view" type="button" class="outline-button" disabled>Regresar a la vista nacional</button>
         <form id="coordinates-form">
@@ -59,37 +80,16 @@
         </div>
       </details>
       <details class="panel" open>
-        <summary>Fuente de información</summary>
-        <label for="layer">Producto grillado</label>
-        <select id="layer" aria-describedby="product-description product-adjustment" disabled><option>Cargando productos…</option></select>
-        <div class="product-note"><p id="product-description">Selecciona un producto para consultar su descripción.</p><p id="product-adjustment"></p></div>
-        <details class="panel-subsection" open>
-          <summary>Monitoreo diario</summary>
-          <label for="date">Fecha disponible</label>
-          <div class="date-row">
-            <button type="button" id="previous" class="icon-button" title="Fecha anterior" aria-label="Fecha anterior" disabled>‹</button>
-            <select id="date" aria-describedby="date-info" disabled><option>Sin fechas</option></select>
-            <button type="button" id="next" class="icon-button" title="Fecha siguiente" aria-label="Fecha siguiente" disabled>›</button>
-          </div>
-          <p id="date-info" class="hint">Día calendario de Perú · UTC−5.</p>
-          <button type="button" id="refresh" class="outline-button"><span class="refresh-icon" aria-hidden="true">↻</span> Actualizar catálogo</button>
-          <button type="button" id="clear-period" class="outline-button" hidden>Retirar periodo y conservar la última fecha</button>
-        </details>
-        <details class="panel-subsection" id="temporal-section">
-          <summary>Análisis temporal</summary>
-          <div class="two-columns">
-            <div><label for="temporal-start">Fecha inicial</label><input id="temporal-start" type="date" required disabled></div>
-            <div><label for="temporal-end">Fecha final</label><input id="temporal-end" type="date" required disabled></div>
-          </div>
-          <p class="hint">Hasta 90 días calendario, incluidas ambas fechas.</p>
-          <p id="temporal-status" class="hint" role="status"></p>
-          <button id="temporal-series" class="outline-button" type="button" aria-expanded="false" aria-controls="temporal-options" disabled>Serie temporal</button>
-          <div id="temporal-options" hidden>
-            <button id="temporal-view" class="outline-button" type="button" aria-pressed="false">Solo visualizar la serie temporal</button>
-            <button id="temporal-publish" class="outline-button" type="button" aria-pressed="false" aria-describedby="temporal-publish-note">Incorporar las capas diarias al monitoreo</button>
-            <p id="temporal-publish-note" class="hint">Descarga y procesa los mapas del periodo. Puede tardar más y reemplaza el periodo incorporado en esta sesión.</p>
-          </div>
-        </details>
+        <summary>Monitoreo diario</summary>
+        <label for="date">Fecha disponible</label>
+        <div class="date-row">
+          <button type="button" id="previous" class="icon-button" title="Fecha anterior" aria-label="Fecha anterior" disabled>‹</button>
+          <select id="date" aria-describedby="date-info" disabled><option>Sin fechas</option></select>
+          <button type="button" id="next" class="icon-button" title="Fecha siguiente" aria-label="Fecha siguiente" disabled>›</button>
+        </div>
+        <p id="date-info" class="hint">Día calendario de Perú · UTC−5.</p>
+        <button type="button" id="refresh" class="outline-button"><span class="refresh-icon" aria-hidden="true">↻</span> Actualizar catálogo</button>
+        <button type="button" id="clear-period" class="outline-button" hidden>Retirar periodo y conservar la última fecha</button>
       </details>
       <details class="panel" open>
         <summary>Apariencia del mapa</summary>
@@ -111,10 +111,6 @@
           <input id="opacity" type="range" min="0" max="100" value="85">
           <button id="apply-style" type="submit" class="primary-button">Aplicar</button>
         </form>
-        <details class="panel-subsection" id="map-layers-section">
-          <summary>Capas y mapas base</summary>
-          <div id="sidebar-layers"></div>
-        </details>
       </details>
     </aside>
     <section class="map-panel" aria-label="Visor nacional de humedad del suelo">

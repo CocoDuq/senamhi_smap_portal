@@ -152,7 +152,8 @@ def run_job(job_id, scope, layer, dates, records, lat, lon, publish):
                 raise AnalysisError('No hay días disponibles para incorporar al monitoreo. Se conservó el periodo anterior.')
             JOBS[job_id].update(state='done', rows=rows, finished=monotonic())
     except Exception as exc:
-        LOG.warning('Falló el análisis temporal: %s', type(exc).__name__)
+        LOG.warning('Falló el análisis temporal %s (%s, %s a %s): %s',
+                    job_id, layer, dates[0], dates[-1], type(exc).__name__)
         message = str(exc) if isinstance(exc, AnalysisError) else 'No se pudo completar el análisis. Revisa el acceso a Earthdata e inténtalo de nuevo.'
         with LOCK:
             JOBS[job_id].update(state='error', error=message)
@@ -187,10 +188,19 @@ def compute_series(layer, dates, records, lat, lon, directory, progress):
         boundary = catalog.vector_path('peru')
         cell = point_cell(boundary, lat, lon)
         if directory or cell is not None:
-            earthaccess = smap.authenticate()
-            indexed = granule_index(earthaccess, day_window(missing[0], TIMEZONE)[0], day_window(missing[-1], TIMEZONE)[1])
+            try:
+                earthaccess = smap.authenticate()
+            except Exception as exc:
+                LOG.warning('Autenticación del análisis con Earthdata: %s', type(exc).__name__)
+                raise AnalysisError('No se pudo autenticar el servicio con Earthdata. Revisa las credenciales configuradas en el servidor.') from exc
+            try:
+                indexed = granule_index(earthaccess, day_window(missing[0], TIMEZONE)[0], day_window(missing[-1], TIMEZONE)[1])
+            except Exception as exc:
+                LOG.warning('Búsqueda de granulados SMAP: %s', type(exc).__name__)
+                raise AnalysisError('No se pudo consultar el catálogo de SMAP en Earthdata. Inténtalo de nuevo.') from exc
     lookup = {center: granule for center, (_, granule) in indexed}
-    stream_cell = lru_cache(maxsize=16)(lambda center: read_cell(earthaccess, variable, cell, lookup[center]))
+    point_reader = PointGranules(earthaccess, variable, cell)
+    stream_cell = lru_cache(maxsize=16)(lambda center: point_reader.read(lookup[center]))
     coverage = float(os.getenv('MIN_DAILY_COVERAGE', '1.0'))
     for day in dates:
         value = None
@@ -244,13 +254,41 @@ def point_cell(boundary, lat, lon):
     return (row, col) if inside[0, 0] else None
 
 
-def read_cell(earthaccess, variable, cell, granule):
+class PointGranules:
+    def __init__(self, earthaccess, variable, cell):
+        self.earthaccess = earthaccess
+        self.variable = variable
+        self.cell = cell
+        self.streaming = True
+
+    def read(self, granule):
+        if self.streaming:
+            try:
+                [remote] = self.earthaccess.open([granule], open_kwargs={'block_size': 262144, 'cache_type': 'blockcache'})
+                with remote:
+                    return read_cell(remote, self.variable, self.cell)
+            except AnalysisError:
+                raise
+            except Exception as exc:
+                self.streaming = False
+                LOG.warning('Lectura remota de SMAP no disponible (%s), se usará descarga temporal.', type(exc).__name__)
+        try:
+            with TemporaryDirectory(prefix='athena-point-') as folder:
+                [path] = self.earthaccess.download([granule], local_path=folder, threads=1)
+                return read_cell(path, self.variable, self.cell)
+        except AnalysisError:
+            raise
+        except Exception as exc:
+            LOG.warning('Descarga temporal de granulado SMAP para consulta puntual: %s', type(exc).__name__)
+            raise AnalysisError('Earthdata no permitió leer ni descargar los archivos necesarios para el periodo. Inténtalo de nuevo.') from exc
+
+
+def read_cell(file, variable, cell):
     row, col = cell
-    [remote] = earthaccess.open([granule], open_kwargs={'block_size': 262144, 'cache_type': 'blockcache'})
-    with remote, h5py.File(remote, 'r') as source:
+    with h5py.File(file, 'r') as source:
         dataset = source[f'Geophysical_Data/{variable}']
         if dataset.shape != smap.GRID_SHAPE or float(dataset.attrs.get('scale_factor', 1)) != 1 or float(dataset.attrs.get('add_offset', 0)) != 0:
-            raise ValueError('La malla o las unidades del granulado SMAP son incompatibles.')
+            raise AnalysisError('La malla o las unidades del granulado SMAP son incompatibles.')
         value = float(dataset[row, col])
         fill = float(np.asarray(dataset.attrs.get('_FillValue', -9999)).reshape(-1)[0])
         return value if 0 <= value <= 1 and value != fill else np.nan
