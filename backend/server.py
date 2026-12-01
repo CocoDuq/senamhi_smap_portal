@@ -106,7 +106,7 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(publish, bool):
                 raise ValueError('Modo de análisis inválido')
             job = temporal.submit(body['scope'], body['layer'], body['start'], body['end'],
-                                  float(body['lat']), float(body['lon']), publish)
+                                  float(body['lat']), float(body['lon']), publish, body.get('request_id'))
             return self.json({'job': job}, 202)
         except temporal.Busy as exc:
             self.json({'error': str(exc)}, 409)

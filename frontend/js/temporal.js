@@ -1,8 +1,23 @@
-import {post, request} from './api.js';
+import {post, request, requestId} from './api.js';
 import {element} from './controls.js';
 import {drawHistory} from './history-chart.js';
 
 const DAY_MS = 86400000;
+const wait = delay => new Promise(resolve => setTimeout(resolve, delay));
+
+async function retryConnection(operation, signal, onRetry) {
+  for (let attempt = 0; ; attempt++) {
+    if (signal.aborted) throw signal.reason;
+    try {
+      return await operation();
+    } catch (error) {
+      if (signal.aborted || !error.retryable) throw error;
+      if (attempt === 4) throw new Error('Se interrumpió la conexión con el servidor. Vuelve a solicitar la serie cuando el servicio esté disponible.');
+      onRetry();
+      await wait(1000 * 2 ** attempt);
+    }
+  }
+}
 
 export function temporalAnalysis(view, getProduct, beforeQuery, onPublished) {
   const startInput = element('temporal-start'), endInput = element('temporal-end');
@@ -65,20 +80,31 @@ export function temporalAnalysis(view, getProduct, beforeQuery, onPublished) {
     progress.className = 'history-progress';
     const indicator = document.createElement('progress');
     indicator.setAttribute('aria-label', 'Procesando la serie temporal');
-    progress.append(indicator, 'Procesando información de humedad del suelo. Esta operación puede tardar unos minutos');
+    const processingMessage = 'Procesando información de humedad del suelo. Esta operación puede tardar unos minutos';
+    const progressMessage = document.createElement('span');
+    progressMessage.textContent = processingMessage;
+    const onRetry = () => { progressMessage.textContent = 'Reconectando con el servidor…'; };
+    progress.append(indicator, progressMessage);
     chart.append(progress);
     popup.update();
     const controller = new AbortController();
     if (!publish) popup.once('remove', () => controller.abort());
     try {
       const {signal} = controller;
-      const {job} = await post('/api/temporal/jobs', {layer: product.id, lat, lon, start, end, publish}, signal);
+      const body = {layer: product.id, lat, lon, start, end, publish, request_id: requestId()};
+      const {job} = await retryConnection(() => post('/api/temporal/jobs', body, signal), signal, onRetry);
       let result;
       do {
-        result = await request(`/api/temporal/jobs/${job}`, {signal});
+        try {
+          result = await retryConnection(() => request(`/api/temporal/jobs/${job}`, {signal}), signal, onRetry);
+        } catch (error) {
+          if (error.status === 404) throw new Error('El servidor ya no conserva este análisis. Vuelve a solicitar la serie.');
+          throw error;
+        }
+        progressMessage.textContent = processingMessage;
         indicator.max = result.total;
         indicator.value = result.processed;
-        if (result.state === 'running') await new Promise(resolve => setTimeout(resolve, 1400));
+        if (result.state === 'running') await wait(1400);
       } while (result.state === 'running' && !signal.aborted);
       if (controller.signal.aborted) return;
       if (result.state === 'error') throw new Error(result.error);

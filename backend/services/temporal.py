@@ -98,8 +98,10 @@ def clear_period(scope):
         replace_period(scope, None, {}, None)
 
 
-def submit(scope, layer, start, end, lat, lon, publish):
+def submit(scope, layer, start, end, lat, lon, publish, request_id=None):
     validate_scope(scope)
+    if request_id is not None:
+        validate_scope(request_id)
     validate_point(lat, lon)
     entries = history(layer, start, end)
     products = catalog.layers()
@@ -109,6 +111,10 @@ def submit(scope, layer, start, end, lat, lon, publish):
     records = {day: (data_path(path), product['metadata_by_date'][day]) for day, path in entries if path}
     dates = tuple(day for day, _ in entries)
     with LOCK:
+        if request_id is not None:
+            for job_id, job in JOBS.items():
+                if job['scope'] == scope and job['request_id'] == request_id:
+                    return job_id
         period = PERIODS.get(scope)
         if period and period[0] == layer:
             records.update({day: period[1][day] for day in dates if day not in records and day in period[1]})
@@ -122,7 +128,8 @@ def submit(scope, layer, start, end, lat, lon, publish):
         if len(JOBS) >= 32:
             JOBS.popitem(last=False)
         job_id = uuid4().hex
-        JOBS[job_id] = {'scope': scope, 'key': key, 'publish': publish, 'state': 'running', 'processed': 0, 'total': len(dates)}
+        JOBS[job_id] = {'scope': scope, 'request_id': request_id, 'key': key, 'publish': publish,
+                        'state': 'running', 'processed': 0, 'total': len(dates)}
         Thread(target=run_job, args=(job_id, scope, layer, dates, records, lat, lon, publish), daemon=True).start()
         return job_id
 
