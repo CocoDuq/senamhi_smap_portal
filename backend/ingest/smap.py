@@ -85,7 +85,6 @@ def read_subset(path, variable='sm_surface'):
 
 def authenticate():
     import earthaccess
-    start, end = day_window(day, tz)
     if os.getenv('EARTHDATA_USERNAME'):
         auth = earthaccess.login(strategy='environment')
     else:
