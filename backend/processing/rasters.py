@@ -13,7 +13,7 @@ from ..core import catalog
 from .vectors import boundary_geometries
 
 
-def publish_array(values, transform, crs, layer, day, metadata):
+def publish_array(values, transform, crs, layer, day, metadata, *, folder=None, register=catalog.publish):
     catalog.validate_id(layer)
     catalog.validate_date(day)
     values = np.asarray(values, dtype='float32')
@@ -24,7 +24,7 @@ def publish_array(values, transform, crs, layer, day, metadata):
     finite = values[np.isfinite(values)]
     if finite.min() < 0 or finite.max() > 1:
         raise ValueError('Humedad volumétrica fuera de [0,1]')
-    folder = DATA / 'processed' / layer
+    folder = DATA / 'processed' / layer if folder is None else folder
     folder.mkdir(parents=True, exist_ok=True)
     revision = uuid.uuid4().hex
     target = folder / f'{day}_{revision[:12]}.tif'
@@ -48,7 +48,7 @@ def publish_array(values, transform, crs, layer, day, metadata):
                         'resolution': list(src.res), 'revision': revision,
                         'min': float(finite.min()), 'max': float(finite.max()),
                         'valid_pixels': int(finite.size)}
-        catalog.publish(layer, day, target, metadata)
+        register(layer, day, target, metadata)
     finally:
         temporary.unlink(missing_ok=True)
         cog_temp.unlink(missing_ok=True)

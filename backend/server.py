@@ -16,6 +16,7 @@ from .core.config import FRONTEND, HOST, PORT, TIMEZONE, ROOT, data_path
 from .core.palettes import PALETTES
 from .services.point import query_point
 from .services.history import BOUNDARY_FILES, point_history, zone_history
+from .services import temporal
 from .services.tiles import render as render_tile
 from .modules.registry import load_modules
 
@@ -87,11 +88,42 @@ class Handler(BaseHTTPRequestHandler):
             LOG.exception('Error atendiendo una solicitud')
             self.json({'error': 'Error interno. Consultar el registro del servidor.'}, 500)
 
+    def do_POST(self):
+        try:
+            path = urlsplit(self.path).path
+            if path not in ('/api/temporal/jobs', '/api/temporal/clear'):
+                return self.json({'error': 'Recurso no encontrado'}, 404)
+            size = int(self.headers.get('Content-Length', '0'))
+            if not 0 < size <= 4096 or self.headers.get_content_type() != 'application/json':
+                raise ValueError('Se requiere una solicitud JSON')
+            body = json.loads(self.rfile.read(size))
+            if not isinstance(body, dict):
+                raise ValueError('Se requiere un objeto JSON')
+            if path.endswith('/clear'):
+                temporal.clear_period(body['scope'])
+                return self.json({'status': 'ok'})
+            publish = body['publish']
+            if not isinstance(publish, bool):
+                raise ValueError('Modo de análisis inválido')
+            job = temporal.submit(body['scope'], body['layer'], body['start'], body['end'],
+                                  float(body['lat']), float(body['lon']), publish)
+            return self.json({'job': job}, 202)
+        except temporal.Busy as exc:
+            self.json({'error': str(exc)}, 409)
+        except (KeyError, ValueError, TypeError, OverflowError) as exc:
+            self.json({'error': str(exc)}, 400)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception:
+            LOG.exception('Error iniciando análisis temporal')
+            self.json({'error': 'No se pudo iniciar el análisis.'}, 500)
+
     def route(self):
         import os
         url = urlsplit(self.path)
         path = unquote(url.path)
         params = {k: v[-1] for k, v in parse_qs(url.query).items()}
+        scope = params.get('scope')
         if path == '/api/health':
             return self.json({'status': 'ok'})
         if path == '/api/config':
@@ -113,16 +145,19 @@ class Handler(BaseHTTPRequestHandler):
             for vector in vectors:
                 file = catalog.vector_path(vector['id'])
                 vector['revision'] = str(file.stat().st_mtime_ns)
-            return self.json({'layers': catalog.layers(), 'vectors': vectors})
+            return self.json({'layers': temporal.visible_layers(scope), 'vectors': vectors})
+        if path.startswith('/api/temporal/jobs/'):
+            return self.json(temporal.job_status(scope, path.removeprefix('/api/temporal/jobs/')))
         if path == '/api/point':
             return self.json(query_point(params['layer'], params['date'], float(params['lat']), float(params['lon']),
-                                         percentiles=params.get('mode') == 'percentiles'))
+                                         percentiles=params.get('mode') == 'percentiles',
+                                         record=temporal.loaded_records(scope, params['layer']).get(params['date'])))
         if path == '/api/history/point':
             return self.json(point_history(params['layer'], float(params['lat']), float(params['lon']),
                                            params['start'], params['end']))
         if path == '/api/history/zone':
             return self.json(zone_history(params['layer'], params['kind'], int(params['index']),
-                                          params['start'], params['end']))
+                                          params['start'], params['end'], temporal.loaded_records(scope, params['layer'])))
         if path == '/api/basins':
             file = data_path('vectors/cuencas.geojson')
             return self.json(basin_index(file, file.stat().st_mtime_ns))
@@ -146,7 +181,7 @@ class Handler(BaseHTTPRequestHandler):
             z, x, y = int(z), int(x), int(y)
             if not (0 <= z <= 18 and 0 <= x < 2**z and 0 <= y < 2**z):
                 raise ValueError('Tesela fuera de rango')
-            file, meta = catalog.raster(layer, day)
+            file, meta = temporal.loaded_records(scope, layer).get(day) or catalog.raster(layer, day)
             palette = params.get('palette', meta.get('palette', 'suelo'))
             default = meta.get('default_range', [0, 1])
             vmin, vmax = float(params.get('min', default[0])), float(params.get('max', default[1]))

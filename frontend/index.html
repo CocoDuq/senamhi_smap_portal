@@ -73,6 +73,7 @@
           </div>
           <p id="date-info" class="hint">Día calendario de Perú · UTC−5.</p>
           <button type="button" id="refresh" class="outline-button"><span class="refresh-icon" aria-hidden="true">↻</span> Actualizar catálogo</button>
+          <button type="button" id="clear-period" class="outline-button" hidden>Retirar periodo y conservar la última fecha</button>
         </details>
         <details class="panel-subsection" id="temporal-section">
           <summary>Análisis temporal</summary>
@@ -82,7 +83,12 @@
           </div>
           <p class="hint">Hasta 90 días calendario, incluidas ambas fechas.</p>
           <p id="temporal-status" class="hint" role="status"></p>
-          <button id="temporal-select" class="outline-button" type="button" aria-pressed="false" disabled>Seleccionar punto en el mapa</button>
+          <button id="temporal-series" class="outline-button" type="button" aria-expanded="false" aria-controls="temporal-options" disabled>Serie temporal</button>
+          <div id="temporal-options" hidden>
+            <button id="temporal-view" class="outline-button" type="button" aria-pressed="false">Solo visualizar la serie temporal</button>
+            <button id="temporal-publish" class="outline-button" type="button" aria-pressed="false" aria-describedby="temporal-publish-note">Incorporar las capas diarias al monitoreo</button>
+            <p id="temporal-publish-note" class="hint">Descarga y procesa los mapas del periodo. Puede tardar más y reemplaza el periodo incorporado en esta sesión.</p>
+          </div>
         </details>
       </details>
       <details class="panel" open>

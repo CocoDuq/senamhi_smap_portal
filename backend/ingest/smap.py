@@ -83,7 +83,7 @@ def read_subset(path, variable='sm_surface'):
     return values, affine
 
 
-def download_day(day, tz=TIMEZONE, folder=None):
+def authenticate():
     import earthaccess
     start, end = day_window(day, tz)
     if os.getenv('EARTHDATA_USERNAME'):
@@ -92,14 +92,24 @@ def download_day(day, tz=TIMEZONE, folder=None):
         auth = earthaccess.login()
     if not auth.authenticated:
         raise ValueError('No se pudo autenticar con Earthdata')
-    folder = folder if folder is not None else DATA / 'raw' / 'smap_l4'
-    folder.mkdir(parents=True, exist_ok=True)
+    return earthaccess
+
+
+def search_granules(earthaccess, start, end):
     # Búsqueda acolchada: CMR puede indexar intervalos por centro o cobertura.
-    results = earthaccess.search_data(
+    return earthaccess.search_data(
         short_name='SPL4SMGP', version=os.getenv('SMAP_VERSION', '008'),
         temporal=((start-timedelta(hours=3)).strftime('%Y-%m-%dT%H:%M:%SZ'),
                   (end+timedelta(hours=3)).strftime('%Y-%m-%dT%H:%M:%SZ')),
         bounding_box=PERU_BBOX, count=-1)
+
+
+def download_day(day, tz=TIMEZONE, folder=None):
+    earthaccess = authenticate()
+    start, end = day_window(day, tz)
+    folder = folder if folder is not None else DATA / 'raw' / 'smap_l4'
+    folder.mkdir(parents=True, exist_ok=True)
+    results = search_granules(earthaccess, start, end)
     if not results:
         raise ValueError('NASA no devolvió granulados: revisar fecha, latencia y versión')
     # Se descargan granulados globales. El bbox filtra archivos, NO recorta sus bytes.
@@ -107,7 +117,7 @@ def download_day(day, tz=TIMEZONE, folder=None):
     return folder
 
 
-def process_day(day, folder, boundary, variable='sm_surface', tz=TIMEZONE, min_coverage=None):
+def process_day(day, folder, boundary, variable='sm_surface', tz=TIMEZONE, min_coverage=None, publish=publish_array):
     if variable not in ('sm_surface', 'sm_rootzone'):
         raise ValueError('Variable no soportada')
     coverage = float(os.getenv('MIN_DAILY_COVERAGE', '1.0')) if min_coverage is None else min_coverage
@@ -143,4 +153,4 @@ def process_day(day, folder, boundary, variable='sm_surface', tz=TIMEZONE, min_c
                 'intervals': intervals, 'sources': [p.name for _, p in files],
                 'default_range': [0, 1], 'palette': 'suelo'}
     layer = 'smap_l4_surface' if variable == 'sm_surface' else 'smap_l4_rootzone'
-    return publish_array(values, affine, 'EPSG:6933', layer, day, metadata)
+    return publish(values, affine, 'EPSG:6933', layer, day, metadata)

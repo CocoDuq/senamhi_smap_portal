@@ -21,23 +21,21 @@ BOUNDARY_FILES = {'department': 'limite_departamentos.geojson', 'basin': 'cuenca
 POINT_HISTORY_LOCKS = tuple(Lock() for _ in range(8))
 
 
-def history(layer, start, end):
-    catalog.validate_id(layer)
+def period_dates(start, end):
     first = date.fromisoformat(catalog.validate_date(start))
     last = date.fromisoformat(catalog.validate_date(end))
     duration = (last - first).days + 1
     if not 1 <= duration <= 90:
         raise ValueError('El periodo debe incluir entre 1 y 90 días calendario')
+    return tuple((first + timedelta(days=offset)).isoformat() for offset in range(duration))
+
+
+def history(layer, start, end):
+    catalog.validate_id(layer)
+    days = period_dates(start, end)
     with closing(catalog.connect()) as db:
-        db.execute('BEGIN')
-        earliest, latest = db.execute('SELECT min(day), max(day) FROM rasters WHERE layer = ?', (layer,)).fetchone()
-        if earliest is None:
-            raise FileNotFoundError('No hay fechas publicadas para este producto')
-        if start < earliest or end > latest:
-            raise ValueError(f'El periodo debe estar entre {earliest} y {latest}')
         paths = dict(db.execute('SELECT day, path FROM rasters WHERE layer = ? AND day BETWEEN ? AND ?',
                                 (layer, start, end)).fetchall())
-    days = ((first + timedelta(days=offset)).isoformat() for offset in range(duration))
     return tuple((day, paths.get(day)) for day in days)
 
 
@@ -69,8 +67,9 @@ def boundary_geometry(path, revision, index):
         return source.crs, to_dict(feature.geometry)
 
 
-def zone_history(layer, kind, index, start, end):
-    entries = history(layer, start, end)
+def zone_history(layer, kind, index, start, end, loaded=None):
+    entries = [(day, str(loaded[day][0]) if loaded and day in loaded else path)
+               for day, path in history(layer, start, end)]
     file = data_path(f'vectors/{BOUNDARY_FILES[kind]}')
     crs, geometry = boundary_geometry(file, file.stat().st_mtime_ns, index)
     grids = {}

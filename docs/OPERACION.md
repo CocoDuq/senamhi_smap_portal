@@ -55,7 +55,7 @@ El servidor estándar permite un piloto funcional; no se ha dimensionado para tr
 
 ## Persistencia y copias
 
-El visor abre la última fecha publicada del producto seleccionado. El análisis puntual se ejecuta solo al elegir un punto con el modo de análisis activo. El periodo máximo es de 90 días calendario entre la primera y la última fecha del catálogo. Las fechas intermedias sin datos aparecen vacías en el gráfico y en el CSV.
+El visor abre la última fecha publicada del producto seleccionado. En Análisis temporal, cualquier intervalo de hasta 90 días calendario se puede consultar. Para SMAP L4, el servidor reutiliza los GeoTIFF ya disponibles y consulta Earthdata para las fechas que falten. «Solo visualizar la serie temporal» lee la celda solicitada en los granulados HDF5 mediante acceso remoto. «Incorporar las capas diarias al monitoreo» procesa los mapas y reemplaza el periodo anterior de la sesión una vez que el nuevo termina. Los días sin datos aparecen vacíos en el gráfico y en el CSV. El servidor admite un trabajo temporal en curso a la vez. Las capas incorporadas son temporales y se pierden al reiniciar el servicio.
 
 La compilación de prueba (`scripts/build_preview.py`) publica solo el día completo más reciente que encuentre. Para que el historial sobreviva a reinicios o despliegues, conserva `catalog.sqlite` y los GeoTIFF correspondientes en un `DATA_DIR` persistente o restaura el conjunto desde un respaldo antes de iniciar el visor. La instalación de prueba con disco efímero solo dispondrá de las fechas incluidas en su compilación.
 

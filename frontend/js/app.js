@@ -1,4 +1,4 @@
-import {request, pointURL} from './api.js';
+import {request, post, pointURL} from './api.js';
 import {createMap} from './map.js';
 import {element, options, drawLegend, automaticMaximum, status, bindUnitInterval, styleIsValid} from './controls.js';
 import {initTheme} from './theme.js';
@@ -46,9 +46,9 @@ async function inspect(lat, lon, center = false, zone) {
   }
 }
 
-function showDay() {
+function showDay(preservePopup = false) {
   activePointRequest?.abort(); pointSequence++;
-  view.closePopup();
+  if (!preservePopup) view.closePopup();
   if (!current || !day()) {
     rangeKey = undefined;
     view.clearRaster(); element('legend').hidden = true;
@@ -78,10 +78,10 @@ function showDay() {
   element('next').disabled = index >= current.dates.length - 1;
   status('');
   const selected = view.getSelected();
-  if (selected) inspect(selected.lat, selected.lon);
+  if (selected && !preservePopup) inspect(selected.lat, selected.lon);
 }
 
-function chooseLayer(preferredDate) {
+function chooseLayer(preferredDate, preservePopup = false) {
   const previousLayer = current?.id;
   current = layers.find(item => item.id === element('layer').value);
   temporal.update(current?.dates || [], current?.id === previousLayer);
@@ -95,14 +95,14 @@ function chooseLayer(preferredDate) {
   const detail = product(current);
   element('product-description').textContent = detail.description || current.description || 'Descripción del producto pendiente de definir.';
   element('product-adjustment').textContent = detail.adjustment || '';
-  const selectedDate = current.dates.includes(preferredDate) ? preferredDate : current.dates.at(-1);
+  const selectedDate = current.dates.includes(preferredDate) ? preferredDate : current.latest_daily || current.dates.at(-1);
   options(element('date'), current.dates.map(value => ({value, label: dateLabel(value)})), selectedDate);
-  showDay();
+  showDay(preservePopup);
 }
 
-async function loadCatalog() {
+async function loadCatalog({latest = false, preservePopup = false} = {}) {
   const selectedLayer = current?.id, selectedDate = day();
-  const wasLatest = selectedDate === current?.dates.at(-1);
+  const wasLatest = selectedDate === (current?.latest_daily || current?.dates.at(-1));
   element('refresh').disabled = true; element('refresh').setAttribute('aria-busy', 'true');
   try {
     const [catalog, updatedConfig] = await Promise.all([request('/api/catalog'), request('/api/config')]);
@@ -110,7 +110,8 @@ async function loadCatalog() {
     const preferred = layers.find(item => item.id === selectedLayer)?.id || layers.find(item => !item.is_demo)?.id || layers[0]?.id;
     options(element('layer'), layers.map(item => ({value: item.id, label: productLabel(item)})), preferred);
     const sameLayer = preferred === selectedLayer;
-    chooseLayer(sameLayer && !wasLatest ? selectedDate : undefined);
+    chooseLayer(sameLayer && !wasLatest && !latest ? selectedDate : undefined, preservePopup);
+    element('clear-period').hidden = !layers.some(layer => layer.period_active);
     const validIds = new Set(catalog.vectors.map(item => item.id));
     view.removeMissingVectors(validIds);
     for (const id of knownVectors.keys()) if (!validIds.has(id)) knownVectors.delete(id);
@@ -193,7 +194,8 @@ function resetPointSearch() {
 async function start() {
   initTheme();
   config = await request('/api/config'); view = createMap(config);
-  temporal = temporalAnalysis(view, () => current && {id: current.id, label: productLabel(current)}, resetPointSearch);
+  temporal = temporalAnalysis(view, () => current && {id: current.id, label: productLabel(current)}, resetPointSearch,
+    () => loadCatalog({latest: true, preservePopup: true}));
   for (const id of ['minimum', 'maximum']) bindUnitInterval(element(id));
   for (const radio of document.querySelectorAll('[name="appearance-mode"]')) {
     radio.addEventListener('change', () => {
@@ -210,7 +212,7 @@ async function start() {
     document.documentElement.style.setProperty('--header-height', `${entry.target.getBoundingClientRect().height}px`);
   }).observe(document.querySelector('.topbar'));
   element('layer').addEventListener('change', () => chooseLayer());
-  element('date').addEventListener('change', showDay);
+  element('date').addEventListener('change', () => showDay());
   for (const [id, step] of [['previous', -1], ['next', 1]]) element(id).addEventListener('click', () => {
     if (!current) return;
     const index = current.dates.indexOf(day()) + step;
@@ -267,6 +269,18 @@ async function start() {
     if (!temporal.select(latlng)) inspect(latlng.lat, latlng.lng);
   });
   element('refresh').addEventListener('click', () => loadCatalog().catch(error => status(error.message, true)));
+  element('clear-period').addEventListener('click', async () => {
+    const button = element('clear-period');
+    button.disabled = true;
+    try {
+      await post('/api/temporal/clear', {});
+      await loadCatalog({latest: true});
+    } catch (error) {
+      status(error.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
   document.addEventListener('raster-error', () => status('No se pudo dibujar el ráster. Revisa la conexión y el registro de Python.', true));
   document.addEventListener('basemap-error', () => status('El mapa base no respondió. Puedes elegir otro desde Apariencia del mapa.', true));
   await loadCatalog();

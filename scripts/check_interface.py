@@ -120,10 +120,11 @@ def main():
                     page.locator('#temporal-section > summary').click()
                     page.fill('#temporal-start', '2026-11-20')
                     page.fill('#temporal-end', '2026-11-25')
-                    page.click('#temporal-select')
-                    with page.expect_response(lambda response: '/api/history/point?' in response.url) as temporal:
+                    page.click('#temporal-series')
+                    page.click('#temporal-view')
+                    with page.expect_response(lambda response: response.url.split('?')[0].endswith('/api/temporal/jobs')) as temporal:
                         page.locator('#map').click()
-                    assert temporal.value.ok and len(temporal.value.json()) == 6
+                    assert temporal.value.status == 202
                     page.get_by_role('button', name='Descargar CSV').wait_for()
                     manage('import-raster', '--input', sample, '--layer', 'demo_surface', '--date', '2026-11-26', '--title', 'Ejemplo', '--demo', '--timezone', 'America/Lima')
                     page.click('#refresh')

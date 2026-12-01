@@ -1,4 +1,5 @@
 import {getTheme} from './theme.js';
+import {periodScope} from './api.js';
 
 function labelText(text) {
   const span = document.createElement('span');
@@ -142,7 +143,7 @@ export function createMap(config) {
     clearRaster() { rasterGroup.clearLayers(); raster = null; },
     setRaster(layer, date, style, revision) {
       rasterGroup.clearLayers();
-      const query = new URLSearchParams({palette: style.palette, min: style.min, max: style.max, revision});
+      const query = new URLSearchParams({palette: style.palette, min: style.min, max: style.max, revision, scope: periodScope});
       raster = L.tileLayer(`/tiles/${encodeURIComponent(layer)}/${date}/{z}/{x}/{y}.png?${query}`, {
         pane: 'rasterPane', opacity: style.opacity, maxNativeZoom: 12, maxZoom: 14, noWrap: true,
       });

@@ -14,9 +14,9 @@ def validate_point(lat, lon):
         raise ValueError('Latitud o longitud fuera de rango')
 
 
-def query_point(layer, day, lat, lon, percentiles=False):
+def query_point(layer, day, lat, lon, percentiles=False, record=None):
     validate_point(lat, lon)
-    path, meta = raster(layer, day)
+    path, meta = record or raster(layer, day)
     result = {'layer': layer, 'date': day, 'lat': lat, 'lon': lon,
               'value': None, 'units': meta['units'], 'status': 'no_data',
               'is_demo': meta.get('is_demo', False)}
