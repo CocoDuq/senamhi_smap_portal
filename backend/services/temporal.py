@@ -249,8 +249,7 @@ def compute_series(layer, dates, records, lat, lon, directory, progress):
                 LOG.warning('Búsqueda de granulados SMAP: %s', type(exc).__name__)
                 raise AnalysisError('No se pudo consultar el catálogo de SMAP en Earthdata. Inténtalo de nuevo.') from exc
     lookup = {center: granule for center, (_, granule) in indexed}
-    point_reader = PointGranules(earthaccess, variable, cell)
-    stream_cell = lru_cache(maxsize=16)(lambda center: point_reader.read(lookup[center]))
+    stream_cell = lru_cache(maxsize=16)(lambda center: read_remote_cell(earthaccess, variable, cell, lookup[center]))
     coverage = float(os.getenv('MIN_DAILY_COVERAGE', '1.0'))
     for day in dates:
         value = None
@@ -305,33 +304,22 @@ def point_cell(boundary, lat, lon):
     return (row, col) if inside[0, 0] else None
 
 
-class PointGranules:
-    def __init__(self, earthaccess, variable, cell):
-        self.earthaccess = earthaccess
-        self.variable = variable
-        self.cell = cell
-        self.streaming = True
-
-    def read(self, granule):
-        if self.streaming:
-            try:
-                [remote] = self.earthaccess.open([granule.url], provider=granule.provider, access='https',
-                                                 open_kwargs={'block_size': 262144, 'cache_type': 'blockcache'})
-                with remote:
-                    return read_cell(remote, self.variable, self.cell)
-            except AnalysisError:
-                raise
-            except Exception as exc:
-                self.streaming = False
-                LOG.warning('Lectura remota de SMAP no disponible (%s), se usará descarga temporal.', type(exc).__name__)
-        try:
-            with TemporaryDirectory(prefix='athena-point-') as folder:
-                [path] = download_files(self.earthaccess, [granule], folder)
-                return read_cell(path, self.variable, self.cell)
-        except AnalysisError:
-            raise
-        except Exception as exc:
-            raise download_error(exc) from exc
+def read_remote_cell(earthaccess, variable, cell, granule):
+    try:
+        [remote] = earthaccess.open([granule.url], provider=granule.provider, access='https',
+                                    open_kwargs={'block_size': 262144, 'cache_type': 'blockcache'})
+        with remote:
+            if not remote.seekable():
+                raise AnalysisError('Earthdata no permite la lectura parcial del archivo SMAP necesaria para este píxel.')
+            return read_cell(remote, variable, cell)
+    except AnalysisError:
+        raise
+    except Exception as exc:
+        status = access_status(exc)
+        LOG.warning('Lectura parcial de SMAP fallida: %s (HTTP %s)', type(exc).__name__, status or 'sin código')
+        if status in (401, 403):
+            raise AnalysisError('NSIDC denegó la lectura parcial de SMAP. Verifica el acceso de la cuenta Earthdata del servidor.') from exc
+        raise AnalysisError('No se pudo leer el píxel por acceso parcial en Earthdata. Inténtalo de nuevo.') from exc
 
 
 def read_cell(file, variable, cell):
