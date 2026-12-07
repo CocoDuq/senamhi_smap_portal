@@ -173,11 +173,11 @@ class Handler(BaseHTTPRequestHandler):
                                          record=loaded.get(params['date'])))
         if path == '/api/history/point':
             return self.json(point_history(params['layer'], float(params['lat']), float(params['lon']),
-                                           params['start'], params['end']))
+                                           params['start'], params['end'], available=params.get('available') == '1'))
         if path == '/api/history/zone':
             loaded = None if params.get('published') == '1' else temporal.loaded_records(scope, params['layer'])
             return self.json(zone_history(params['layer'], params['kind'], int(params['index']),
-                                          params['start'], params['end'], loaded))
+                                          params['start'], params['end'], loaded, available=params.get('available') == '1'))
         if path == '/api/basins':
             file = data_path('vectors/cuencas.geojson')
             return self.json(basin_index(file, file.stat().st_mtime_ns))

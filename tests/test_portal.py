@@ -56,24 +56,28 @@ class PortalTests(unittest.TestCase):
     def get(self, suffix):
         return urllib.request.urlopen(self.base+suffix)
 
-    def test_recent_views_keep_calendar_gaps_and_compare_only_adjacent_days(self):
+    def test_recent_views_use_published_dates_and_compare_only_adjacent_days(self):
         layer = 'recent_test'
         meta = {'title': 'Fixture reciente', 'units': 'm3/m3', 'is_demo': True}
-        for day, value in [('2026-11-01', 0.1), ('2026-11-15', 0.2),
-                           ('2026-11-19', 0.25), ('2026-11-20', 0.3)]:
+        dates_and_values = [
+            ('2026-07-31', 0.05), ('2026-08-01', 0.06), ('2026-08-05', 0.07),
+            ('2026-09-01', 0.08), ('2026-11-01', 0.1), ('2026-11-15', 0.2),
+            ('2026-11-19', 0.25), ('2026-11-20', 0.3),
+        ]
+        for day, value in dates_and_values:
             values = np.full((10, 10), value, dtype='float32')
             values[0, 0] = np.nan
             publish_array(values, self.transform, 'EPSG:4326', layer, day, meta)
         with self.get('/api/catalog') as response:
             recent = next(item['recent'] for item in json.load(response)['layers'] if item['id'] == layer)
-        self.assertEqual((recent['start'], recent['end']), ('2026-11-14', '2026-11-20'))
-        self.assertEqual(list(recent['metadata']), ['2026-11-15', '2026-11-19', '2026-11-20'])
+        self.assertEqual((recent['start'], recent['end']), ('2026-08-01', '2026-11-20'))
+        self.assertIsNotNone(recent['previous_metadata'])
+        self.assertEqual(list(recent['metadata']), [day for day, _ in dates_and_values[1:]])
         location = 'lat=-3.15&lon=-73.85'
-        with self.get(f'/api/history/point?layer={layer}&start={recent["start"]}&end={recent["end"]}&{location}') as response:
+        with self.get(f'/api/history/point?layer={layer}&start={recent["start"]}&end={recent["end"]}&available=1&{location}') as response:
             series = json.load(response)
-        self.assertEqual(len(series), 7)
-        self.assertIsNone(series[0]['value'])
-        self.assertEqual(series[-1]['value'], 0.3)
+        self.assertEqual([row['date'] for row in series], list(recent['metadata']))
+        self.assertEqual([row['value'] for row in series], [value for _, value in dates_and_values[1:]])
         with self.get(f'/api/anomaly?layer={layer}&date=2026-11-20&{location}') as response:
             anomaly = json.load(response)
         self.assertEqual(anomaly['previous_date'], '2026-11-19')

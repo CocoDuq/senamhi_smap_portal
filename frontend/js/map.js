@@ -171,7 +171,9 @@ export function createMap(config) {
       overlay.addTo(map);
       highlightedBoundary = {overlay, layer};
       layer.setStyle(boundaryStyle(true)).bringToFront();
-      if (zoom) map.fitBounds(layer.getBounds(), {padding: [25, 25]});
+      const bounds = layer.getBounds();
+      if (zoom) map.fitBounds(bounds, {padding: [25, 25]});
+      return bounds.getCenter();
     },
     clearPoint() {
       map.closePopup();

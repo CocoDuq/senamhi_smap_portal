@@ -1,27 +1,29 @@
-import {request, post, pointURL} from './api.js';
+import {request} from './api.js';
 import {createMap} from './map.js';
 import {element, options, drawLegend, automaticMaximum, status, bindUnitInterval, styleIsValid} from './controls.js';
 import {initTheme} from './theme.js';
 import {drawHistory} from './history-chart.js';
-import {temporalAnalysis} from './temporal.js';
 
 let config, view, layers = [], current, activePointRequest;
-let temporal;
 let pointSequence = 0;
-let zonePopup;
+let selection;
 let rangeKey;
 let style = {palette: 'humedad_continua', min: 0, max: 1, opacity: 0.85};
 const knownVectors = new Map();
 const day = () => element('date').value;
 const dateLabel = value => new Intl.DateTimeFormat('es-PE', {day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'}).format(new Date(value + 'T12:00:00Z'));
 const dataView = () => element('data-view').value;
-const displayedMetadata = () => dataView() === 'period' ? current.metadata_by_date : current.recent.metadata;
+const displayedMetadata = () => current.recent.metadata;
 const displayedDates = () => Object.keys(displayedMetadata()).sort();
 const previousCalendarDay = value => new Date(Date.parse(value) - 86400000).toISOString().slice(0, 10);
-function anomalyReference() {
-  const previous = previousCalendarDay(current.recent.end);
-  const metadata = current.recent.metadata;
-  return metadata[previous] && metadata[previous].units === metadata[current.recent.end].units ? previous : null;
+const medianMode = () => dataView() === 'anomaly' && element('anomaly-statistic').value === 'median';
+const number = new Intl.NumberFormat('es-PE', {maximumFractionDigits: 6, signDisplay: 'exceptZero'});
+function anomalyReference(selectedDate = day()) {
+  const previous = previousCalendarDay(selectedDate);
+  const metadata = displayedMetadata();
+  const previousMeta = selectedDate === current.recent.start ? current.recent.previous_metadata : metadata[previous];
+  return previousMeta && previousMeta.units === metadata[selectedDate].units
+    ? {date: previous, revision: previousMeta.revision} : null;
 }
 
 const product = item => config.products?.[item.id] || {};
@@ -33,42 +35,45 @@ const boundarySearches = [
     prompt: 'Selecciona una unidad hidrográfica', plural: 'unidades hidrográficas'},
 ];
 const zoneSeries = [
-  {key: 'mean', label: 'Promedio'}, {key: 'min', label: 'Mínimo'},
-  {key: 'max', label: 'Máximo'}, {key: 'median', label: 'Mediana'},
+  {key: 'min', label: 'Mínimo'}, {key: 'max', label: 'Máximo'},
+  {key: 'mean', label: 'Promedio'}, {key: 'median', label: 'Mediana'},
 ];
 
 async function inspect(lat, lon, center = false, zone) {
   if (!current || !day()) return status('Selecciona un producto y una fecha.', true);
+  selection = {lat, lon, zone};
   const sequence = ++pointSequence;
   activePointRequest?.abort(); activePointRequest = new AbortController();
   const {signal} = activePointRequest;
   const layer = current.id;
   view.closePopup();
   if (center) view.locate(lat, lon);
-  if (dataView() === 'series') return showRecentSeries(lat, lon, zone, signal);
-  const anomaly = dataView() === 'anomaly';
-  if (anomaly && !anomalyReference()) return;
+  if (zone || dataView() === 'daily') return showRecentSeries(lat, lon, zone, activePointRequest);
+  if (medianMode()) return status('Selecciona un departamento o una cuenca para comparar sus medianas.');
+  if (!anomalyReference()) return;
   status('Consultando el píxel…');
   try {
-    const url = anomaly
-      ? '/api/anomaly?' + new URLSearchParams({layer, date: day(), lat, lon})
-      : pointURL(layer, day(), lat, lon, style.palette, dataView() !== 'period');
+    const url = '/api/anomaly?' + new URLSearchParams({layer, date: day(), lat, lon});
     const result = await request(url, {signal});
     if (sequence !== pointSequence) return;
-    view.showValue(lat, lon, result, zone && (() => openZoneHistory(zone)));
-    status(result.value === null ? (anomaly ? 'La comparación requiere datos válidos en ambos días.'
-      : 'Sin datos válidos en esta ubicación para la fecha seleccionada.') : '');
+    view.showValue(lat, lon, result);
+    status(result.value === null ? 'La comparación requiere datos válidos en ambos días.' : '');
   } catch (error) {
     if (error.name !== 'AbortError' && sequence === pointSequence) status(error.message, true);
   }
 }
 
-async function showRecentSeries(lat, lon, zone, signal) {
+async function showRecentSeries(lat, lon, zone, controller) {
+  const {signal} = controller;
   const {start, end} = current.recent;
-  const params = new URLSearchParams({layer: current.id, start, end});
+  const selectedDate = day();
+  const compareMedian = zone && medianMode();
+  const reference = compareMedian ? anomalyReference(selectedDate) : null;
+  const params = new URLSearchParams({layer: current.id, start, end, available: '1'});
   const name = zone ? element(zone.id).selectedOptions[0].textContent : 'Serie de humedad del suelo';
   const {popup, chart} = view.openHistoryPopup({lat, lng: lon}, name,
-    [productLabel(current), `${dateLabel(start)} – ${dateLabel(end)}`], true);
+    [productLabel(current), `${dateLabel(start)} – ${dateLabel(end)}`]);
+  popup.once('remove', () => controller.abort());
   const path = zone ? '/api/history/zone' : '/api/history/point';
   if (zone) {
     params.set('kind', zone.id);
@@ -79,21 +84,53 @@ async function showRecentSeries(lat, lon, zone, signal) {
     params.set('lon', lon);
   }
   status('');
+  const comparison = document.createElement('output');
+  if (compareMedian) {
+    comparison.setAttribute('aria-live', 'polite');
+    comparison.className = 'history-reading';
+    chart.after(comparison);
+  }
   chart.textContent = 'Cargando serie…';
   try {
     const rows = await request(path + '?' + params, {signal});
-    if (!signal.aborted) drawHistory(chart, rows, zone ? zoneSeries : [{key: 'value', label: 'Humedad'}]);
+    if (signal.aborted) return;
+    drawHistory(chart, rows, zone ? zoneSeries : [{key: 'value', label: 'Humedad'}]);
+    if (compareMedian) {
+      popup.update();
+      await showMedianAnomaly(comparison, rows, path, params, selectedDate, reference, signal);
+    }
   } catch {
     if (!signal.aborted) chart.textContent = 'No se pudo cargar la serie de los últimos siete días.';
   }
   if (!signal.aborted) popup.update();
 }
 
+async function showMedianAnomaly(output, rows, path, params, selectedDate, reference, signal) {
+  output.textContent = 'Anomalía de la mediana no disponible. Se requieren datos válidos en ambos días consecutivos.';
+  if (!reference) return;
+  const currentMedian = rows.find(row => row.date === selectedDate)?.median;
+  let previous = rows.find(row => row.date === reference.date);
+  if (!previous && Number.isFinite(currentMedian)) {
+    const query = new URLSearchParams(params);
+    query.set('start', reference.date);
+    query.set('end', reference.date);
+    try {
+      [previous] = await request(path + '?' + query, {signal});
+    } catch {
+      return;
+    }
+  }
+  if (!signal.aborted && Number.isFinite(currentMedian) && Number.isFinite(previous?.median)) {
+    const difference = number.format(currentMedian - previous.median);
+    output.textContent = `Anomalía de la mediana (${dateLabel(selectedDate)} − ${dateLabel(reference.date)}) · ${difference} m³/m³`;
+  }
+}
+
 function drawAnomalyLegend() {
   const legend = element('legend');
   legend.hidden = false;
   legend.classList.remove('legend-percentiles');
-  element('legend-title').textContent = 'Cambio de humedad';
+  element('legend-title').textContent = medianMode() ? 'Cambio de humedad por píxel' : 'Cambio de humedad';
   element('legend-unit').textContent = 'm³/m³';
   element('legend-gradient').style.background = 'linear-gradient(90deg, #a6431a, #f6f5ef, #2166ac)';
   element('legend-labels').replaceChildren(...['≤ −0,10', '0', '≥ +0,10'].map((text, index) => {
@@ -106,9 +143,9 @@ function drawAnomalyLegend() {
   }));
 }
 
-function showDay(preservePopup = false) {
+function showDay() {
   activePointRequest?.abort(); pointSequence++;
-  if (!preservePopup) view.closePopup();
+  view.closePopup();
   if (!current || !day()) {
     rangeKey = undefined;
     view.clearRaster(); element('legend').hidden = true;
@@ -132,51 +169,45 @@ function showDay(preservePopup = false) {
     view.clearRaster();
     element('legend').hidden = true;
   } else if (anomaly) {
-    view.setRaster(current.id, day(), rasterStyle, `${meta.revision}|${displayedMetadata()[reference].revision}`, {anomaly: true});
+    view.setRaster(current.id, day(), rasterStyle, `${meta.revision}|${reference.revision}`, {anomaly: true});
     drawAnomalyLegend();
   } else {
-    view.setRaster(current.id, day(), rasterStyle, meta.revision, {published: dataView() !== 'period'});
+    view.setRaster(current.id, day(), rasterStyle, meta.revision, {published: true});
     drawLegend(config, style);
   }
   element('source-title').textContent = detail.info_title || meta.title;
   element('source-description').textContent = detail.info_description || `Humedad del suelo · ${meta.depth || 'profundidad según producto'}.`;
   element('source-detail').textContent = reference
-    ? `${dateLabel(day())} − ${dateLabel(reference)}` : dateLabel(day());
+    ? `${dateLabel(day())} − ${dateLabel(reference.date)}` : dateLabel(day());
   element('sample-note').hidden = !meta.is_demo;
   element('date-info').textContent = (meta.timezone === 'America/Lima' ? 'Día calendario de Perú · UTC−5.' : `Día: ${meta.timezone || 'según producto'}.`);
   const dates = displayedDates(), index = dates.indexOf(day());
-  const fixedDate = anomaly || dataView() === 'series';
-  element('date').disabled = fixedDate;
-  element('previous').disabled = fixedDate || index <= 0;
-  element('next').disabled = fixedDate || index >= dates.length - 1;
+  element('previous').disabled = index <= 0;
+  element('next').disabled = index >= dates.length - 1;
+  element('data-view-info').textContent = anomaly
+    ? (!reference ? 'Comparación no disponible. Se requieren datos comparables del día anterior inmediato.'
+      : medianMode() ? 'Selecciona un departamento o una cuenca para comparar sus medianas en el gráfico.'
+      : 'Cambio absoluto frente al día anterior inmediato.')
+    : 'Selecciona una de las últimas siete fechas disponibles o pulsa el mapa para ver la serie.';
   status('');
-  const selected = view.getSelected();
-  if (selected && !preservePopup) inspect(selected.lat, selected.lon);
+  if (selection) inspect(selection.lat, selection.lon, false, selection.zone);
 }
 
-function chooseDataView(preferredDate, preservePopup = false) {
+function chooseDataView(preferredDate) {
   const dates = displayedDates();
-  const mode = dataView();
-  const selected = mode === 'anomaly' || mode === 'series' ? current.recent.end
-    : dates.includes(preferredDate) ? preferredDate : mode === 'period' ? current.latest_daily : current.recent.end;
+  const anomaly = dataView() === 'anomaly';
+  const selected = dates.includes(preferredDate) ? preferredDate : current.recent.end;
   options(element('date'), dates.map(value => ({value, label: dateLabel(value)})), selected);
-  element('data-view-info').textContent = {
-    daily: 'Últimos siete días calendario. Solo se muestran fechas con datos.',
-    series: 'Selecciona un punto, departamento o cuenca para ver su serie de siete días.',
-    anomaly: anomalyReference() ? 'Cambio absoluto frente al día anterior inmediato.'
-      : 'Comparación no disponible. Se requieren datos comparables del día anterior inmediato.',
-    period: '',
-  }[mode];
-  showDay(preservePopup);
+  element('anomaly-options').hidden = !anomaly;
+  showDay();
 }
 
-function chooseLayer(preferredDate, preservePopup = false) {
-  const previousLayer = current?.id;
+function chooseLayer(preferredDate) {
   current = layers.find(item => item.id === element('layer').value);
-  temporal.update(current?.dates || [], current?.id === previousLayer);
   if (!current) {
     options(element('data-view'), []);
     element('data-view-info').textContent = '';
+    element('anomaly-options').hidden = true;
     element('date').replaceChildren(); element('date').disabled = true;
     element('previous').disabled = element('next').disabled = true;
     element('product-description').textContent = 'No hay productos publicados.';
@@ -187,28 +218,24 @@ function chooseLayer(preferredDate, preservePopup = false) {
   element('product-description').textContent = detail.description || current.description || 'Descripción del producto pendiente de definir.';
   element('product-adjustment').textContent = detail.adjustment || '';
   const views = [
-    {value: 'daily', label: 'Día por día · 7 días'},
-    {value: 'series', label: 'Serie temporal · 7 días'},
-    {value: 'anomaly', label: 'Anomalía del último día'},
+    {value: 'daily', label: 'Humedad de suelo superficial'},
+    {value: 'anomaly', label: 'Anomalía diaria'},
   ];
-  if (current.period_active) views.push({value: 'period', label: 'Periodo incorporado'});
-  const preferredView = preservePopup && current.period_active ? 'period' : dataView();
-  options(element('data-view'), views, preferredView);
-  chooseDataView(preferredDate, preservePopup);
+  options(element('data-view'), views, dataView());
+  chooseDataView(preferredDate);
 }
 
-async function loadCatalog({latest = false, preservePopup = false} = {}) {
+async function loadCatalog() {
   const selectedLayer = current?.id, selectedDate = day();
   const wasLatest = selectedDate === (current?.recent.end);
   element('refresh').disabled = true; element('refresh').setAttribute('aria-busy', 'true');
   try {
     const [catalog, updatedConfig] = await Promise.all([request('/api/catalog'), request('/api/config')]);
-    config = updatedConfig; layers = catalog.layers;
+    config = updatedConfig; layers = catalog.layers.filter(item => item.id !== 'smap_l4_rootzone');
     const preferred = layers.find(item => item.id === selectedLayer)?.id || layers.find(item => !item.is_demo)?.id || layers[0]?.id;
     options(element('layer'), layers.map(item => ({value: item.id, label: productLabel(item)})), preferred);
     const sameLayer = preferred === selectedLayer;
-    chooseLayer(sameLayer && !wasLatest && !latest ? selectedDate : undefined, preservePopup);
-    element('clear-period').hidden = !layers.some(layer => layer.period_active);
+    chooseLayer(sameLayer && !wasLatest ? selectedDate : undefined);
     const validIds = new Set(catalog.vectors.map(item => item.id));
     view.removeMissingVectors(validIds);
     for (const id of knownVectors.keys()) if (!validIds.has(id)) knownVectors.delete(id);
@@ -247,7 +274,9 @@ async function loadBoundarySearch({id, path, title, prompt, plural}) {
         view.clearBoundary();
         return;
       }
-      view.selectBoundary(id, Number(select.value), true);
+      const index = Number(select.value);
+      const latlng = view.selectBoundary(id, index, true);
+      inspect(latlng.lat, latlng.lng, false, {id, index});
     });
   } catch {
     options(select, [], '');
@@ -255,33 +284,8 @@ async function loadBoundarySearch({id, path, title, prompt, plural}) {
   }
 }
 
-async function openZoneHistory({id, index, latlng}) {
-  const {start, end, error} = temporal.range();
-  resetPointSearch();
-  if (!current) return status('Selecciona un producto para consultar el historial.', true);
-  const name = element(id).selectedOptions[0].textContent;
-  const {popup, chart} = view.openHistoryPopup(latlng, name, error ? [] : [productLabel(current), `${start} a ${end}`]);
-  chart.textContent = error ? 'Configura el periodo en Análisis temporal.' : 'Cargando gráfico…';
-  popup.update();
-  if (error) return;
-  const controller = new AbortController();
-  const {signal} = controller;
-  zonePopup = {id, popup};
-  popup.once('remove', () => {
-    controller.abort();
-    if (zonePopup?.popup === popup) zonePopup = undefined;
-  });
-  try {
-    const params = new URLSearchParams({layer: current.id, kind: id, index, start, end});
-    const rows = await request('/api/history/zone?' + params, {signal});
-    if (!signal.aborted) drawHistory(chart, rows, zoneSeries);
-  } catch {
-    if (!signal.aborted) chart.textContent = 'No se pudo cargar el historial del área seleccionada.';
-  }
-  if (!signal.aborted) popup.update();
-}
-
 function resetPointSearch() {
+  selection = undefined;
   activePointRequest?.abort();
   pointSequence++;
   view.clearPoint();
@@ -291,8 +295,6 @@ function resetPointSearch() {
 async function start() {
   initTheme();
   config = await request('/api/config'); view = createMap(config);
-  temporal = temporalAnalysis(view, () => current && {id: current.id, label: productLabel(current)}, resetPointSearch,
-    () => loadCatalog({latest: true, preservePopup: true}));
   for (const id of ['minimum', 'maximum']) bindUnitInterval(element(id));
   for (const radio of document.querySelectorAll('[name="appearance-mode"]')) {
     radio.addEventListener('change', () => {
@@ -310,8 +312,9 @@ async function start() {
   }).observe(document.querySelector('.topbar'));
   element('layer').addEventListener('change', () => chooseLayer());
   element('data-view').addEventListener('change', () => {
-    if (current) chooseDataView();
+    if (current) chooseDataView(day());
   });
+  element('anomaly-statistic').addEventListener('change', () => showDay());
   element('date').addEventListener('change', () => showDay());
   for (const [id, step] of [['previous', -1], ['next', 1]]) element(id).addEventListener('click', () => {
     if (!current) return;
@@ -357,31 +360,18 @@ async function start() {
     const search = boundarySearches.find(item => item.title === name);
     if (!search) return;
     element(search.id).value = '';
-    if (zonePopup?.id === search.id) zonePopup.popup.close();
+    if (selection?.zone?.id === search.id) resetPointSearch();
   });
   view.map.on('boundaryselect', event => {
     const {id, index, latlng} = event;
-    if (temporal.select(latlng)) return;
     element(id).value = String(index);
     view.selectBoundary(id, index, false);
     inspect(latlng.lat, latlng.lng, false, event);
   });
   view.map.on('click', ({latlng}) => {
-    if (!temporal.select(latlng)) inspect(latlng.lat, latlng.lng);
+    inspect(latlng.lat, latlng.lng);
   });
   element('refresh').addEventListener('click', () => loadCatalog().catch(error => status(error.message, true)));
-  element('clear-period').addEventListener('click', async () => {
-    const button = element('clear-period');
-    button.disabled = true;
-    try {
-      await post('/api/temporal/clear', {});
-      await loadCatalog({latest: true});
-    } catch (error) {
-      status(error.message, true);
-    } finally {
-      button.disabled = false;
-    }
-  });
   document.addEventListener('raster-error', () => status('No se pudo dibujar el ráster. Revisa la conexión y el registro de Python.', true));
   document.addEventListener('basemap-error', () => status('El mapa base no respondió. Puedes elegir otro en Capas y mapas base, debajo del zoom.', true));
   await loadCatalog();
