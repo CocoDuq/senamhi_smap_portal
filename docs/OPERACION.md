@@ -17,10 +17,10 @@ En el Programador de tareas crea una tarea diaria, por ejemplo a las 07:00 hora 
 | Campo | Ejemplo que debes adaptar |
 |---|---|
 | Programa | `D:\PortalSMAP\.venv\Scripts\python.exe` |
-| Argumentos | `-m scripts.update_recent --days 7 --lag 3` |
+| Argumentos | `-m scripts.update_recent --days 7 --lag 2.5` |
 | Iniciar en | `D:\PortalSMAP` |
 
-Primero ejecuta manualmente esa misma orden con tus credenciales. La tarea de actualización es independiente del servidor web. `--lag 3` selecciona como fecha final hoy menos tres días; no es una afirmación de latencia fija. Amplía la ventana si esperas interrupciones mayores de una semana.
+Primero ejecuta manualmente esa misma orden con tus credenciales. La tarea de actualización es independiente del servidor web. `--lag 2.5` resta 60 horas al reloj de Lima antes de determinar la fecha final. Amplía la ventana si esperas interrupciones mayores de una semana.
 
 Para guardar logs en Windows puedes crear un `.bat` con la ruta real del proyecto:
 
@@ -28,7 +28,7 @@ Para guardar logs en Windows puedes crear un `.bat` con la ruta real del proyect
 @echo off
 cd /d D:\PortalSMAP
 if not exist logs mkdir logs
-.venv\Scripts\python.exe -m scripts.update_recent --days 7 --lag 3 >> logs\update.log 2>&1
+.venv\Scripts\python.exe -m scripts.update_recent --days 7 --lag 2.5 >> logs\update.log 2>&1
 exit /b %errorlevel%
 ```
 
@@ -38,7 +38,7 @@ Ejemplo de crontab; las rutas y el horario deben adaptarse al servidor:
 
 ```cron
 CRON_TZ=America/Lima
-0 7 * * * cd /srv/senamhi-smap && /srv/senamhi-smap/.venv/bin/python -m scripts.update_recent --days 7 --lag 3 >> /srv/senamhi-smap/logs/update.log 2>&1
+0 7 * * * cd /srv/senamhi-smap && /srv/senamhi-smap/.venv/bin/python -m scripts.update_recent --days 7 --lag 2.5 >> /srv/senamhi-smap/logs/update.log 2>&1
 ```
 
 Crea `logs/` previamente. Algunos cron no admiten `CRON_TZ`; en ese caso ajusta el horario a la zona horaria del servicio. El procesamiento utiliza `TIMEZONE=America/Lima` independientemente de la zona del reloj del sistema.

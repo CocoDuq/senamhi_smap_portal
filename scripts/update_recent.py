@@ -1,6 +1,7 @@
 """Entrada para cron/Programador de tareas. Ejecutar desde la raíz del proyecto."""
 import argparse
 import logging
+import math
 import os
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -12,10 +13,10 @@ from backend.ingest.smap import download_day, process_day
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--days', type=int, default=7, help='Ventana de reintento')
-    parser.add_argument('--lag', type=int, default=3, help='Días de margen por latencia NASA')
+    parser.add_argument('--lag', type=float, default=2.5, help='Días de margen por latencia NASA')
     parser.add_argument('--force', action='store_true', help='Reprocesar fechas publicadas')
     args = parser.parse_args()
-    if not 1 <= args.days <= 366 or args.lag < 1:
+    if not 1 <= args.days <= 366 or not math.isfinite(args.lag) or args.lag < 1:
         parser.error('days=1..366; lag>=1')
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     catalog.init()
@@ -30,7 +31,7 @@ def main():
         layers = {item['id']: item for item in catalog.layers()}
         existing = set(layers.get('smap_l4_surface', {}).get('dates', []))
         boundary = catalog.vector_path('peru')
-        end = datetime.now(ZoneInfo(TIMEZONE)).date()-timedelta(days=args.lag)
+        end = (datetime.now(ZoneInfo(TIMEZONE)) - timedelta(days=args.lag)).date()
         failures = 0
         for offset in reversed(range(args.days)):
             day = (end-timedelta(days=offset)).isoformat()

@@ -43,9 +43,7 @@
         <summary>Fuente de información</summary>
         <label for="layer">Producto grillado</label>
         <select id="layer" aria-describedby="product-description product-adjustment" disabled><option>Cargando productos…</option></select>
-        <label for="data-view">Vista de datos</label>
-        <select id="data-view" disabled></select>
-        <p id="data-view-info" class="hint" role="status"></p>
+        <p class="hint">Vista de datos · Humedad de suelo superficial</p>
         <div class="product-note"><p id="product-description">Selecciona un producto para consultar su descripción.</p><p id="product-adjustment"></p></div>
       </details>
       <details class="panel" open>
@@ -58,22 +56,6 @@
         </div>
         <p id="date-info" class="hint">Día calendario de Perú · UTC−5.</p>
         <button type="button" id="refresh" class="outline-button"><span class="refresh-icon" aria-hidden="true">↻</span> Actualizar catálogo</button>
-        <button type="button" id="clear-period" class="outline-button" hidden>Retirar periodo y conservar la última fecha</button>
-      </details>
-      <details class="panel" id="temporal-section">
-        <summary>Análisis temporal</summary>
-        <div class="two-columns">
-          <div><label for="temporal-start">Fecha inicial</label><input id="temporal-start" type="date" required disabled></div>
-          <div><label for="temporal-end">Fecha final</label><input id="temporal-end" type="date" required disabled></div>
-        </div>
-        <p class="hint">Hasta 90 días calendario, incluidas ambas fechas.</p>
-        <p id="temporal-status" class="hint" role="status"></p>
-        <button id="temporal-series" class="outline-button" type="button" aria-expanded="false" aria-controls="temporal-options" disabled>Serie temporal</button>
-        <div id="temporal-options" hidden>
-          <button id="temporal-view" class="outline-button" type="button" aria-pressed="false">Solo visualizar la serie temporal</button>
-          <button id="temporal-publish" class="outline-button" type="button" aria-pressed="false" aria-describedby="temporal-publish-note">Incorporar las capas diarias al monitoreo</button>
-          <p id="temporal-publish-note" class="hint">Descarga y procesa los mapas del periodo. Puede tardar más y reemplaza el periodo incorporado en esta sesión.</p>
-        </div>
       </details>
       <details class="panel" open>
         <summary>Localización</summary>

@@ -188,10 +188,10 @@ La descarga implementada obtiene **granulados globales HDF5**, aunque se busquen
 
 ## 10. Actualización automática diaria
 
-El script de actualización revisa los últimos siete días hasta `hoy − 3 días` y omite fechas ya publicadas. Ese margen es configurable y no garantiza la disponibilidad del proveedor. Las fechas fallidas se reintentan en futuras ejecuciones dentro de la ventana.
+El script de actualización revisa los últimos siete días hasta la fecha que resulta de restar 60 horas al reloj de Lima y omite fechas ya publicadas. Ese margen es configurable. Las fechas fallidas se reintentan en futuras ejecuciones dentro de la ventana.
 
 ```powershell
-.venv\Scripts\python.exe -m scripts.update_recent --days 7 --lag 3
+.venv\Scripts\python.exe -m scripts.update_recent --days 7 --lag 2.5
 ```
 
 Ejecuta desde la raíz. El script genera un bloqueo temporal `data/update.lock`, registra resultados y devuelve código de error si hubo fallos. `--force` permite recalcular días existentes. Si un cierre abrupto dejó el bloqueo, comprueba que no exista otro proceso activo antes de borrarlo.

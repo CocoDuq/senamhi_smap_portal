@@ -30,8 +30,17 @@ def period_dates(start, end):
     return tuple((first + timedelta(days=offset)).isoformat() for offset in range(duration))
 
 
-def history(layer, start, end):
+def history(layer, start, end, available=False):
     catalog.validate_id(layer)
+    if available:
+        catalog.validate_date(start)
+        catalog.validate_date(end)
+        with closing(catalog.connect()) as db:
+            rows = db.execute(
+                'SELECT day, path FROM rasters WHERE layer = ? AND day BETWEEN ? AND ? ORDER BY day DESC LIMIT 7',
+                (layer, start, end),
+            ).fetchall()
+        return tuple((row['day'], row['path']) for row in reversed(rows))
     days = period_dates(start, end)
     with closing(catalog.connect()) as db:
         paths = dict(db.execute('SELECT day, path FROM rasters WHERE layer = ? AND day BETWEEN ? AND ?',
@@ -39,10 +48,10 @@ def history(layer, start, end):
     return tuple((day, paths.get(day)) for day in days)
 
 
-def point_history(layer, lat, lon, start, end):
+def point_history(layer, lat, lon, start, end, available=False):
     validate_point(lat, lon)
     # Las rutas de los COG publicados incluyen una revisión inmutable.
-    entries = tuple((day, str(data_path(path)) if path else None) for day, path in history(layer, start, end))
+    entries = tuple((day, str(data_path(path)) if path else None) for day, path in history(layer, start, end, available))
     lock = POINT_HISTORY_LOCKS[hash((entries, lat, lon)) % len(POINT_HISTORY_LOCKS)]
     with lock:
         result = cached_point_history(entries, lat, lon)
@@ -67,9 +76,9 @@ def boundary_geometry(path, revision, index):
         return source.crs, to_dict(feature.geometry)
 
 
-def zone_history(layer, kind, index, start, end, loaded=None):
+def zone_history(layer, kind, index, start, end, loaded=None, available=False):
     entries = [(day, str(loaded[day][0]) if loaded and day in loaded else path)
-               for day, path in history(layer, start, end)]
+               for day, path in history(layer, start, end, available)]
     file = data_path(f'vectors/{BOUNDARY_FILES[kind]}')
     crs, geometry = boundary_geometry(file, file.stat().st_mtime_ns, index)
     grids = {}
