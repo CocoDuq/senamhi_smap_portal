@@ -30,18 +30,44 @@ def tile(layer, day, z, x, y, palette='suelo', vmin=0.0, vmax=0.6):
     return render(str(path), path.stat().st_mtime_ns, z, x, y, palette, vmin, vmax)
 
 
-@lru_cache(maxsize=256)
-def render(path, revision, z, x, y, palette, vmin, vmax):
+def project_tile(src, bounds):
+    destination = np.full((256, 256), np.nan, dtype='float32')
+    reproject(source=rasterio.band(src, 1), destination=destination,
+              src_transform=src.transform, src_crs=src.crs, src_nodata=src.nodata,
+              dst_transform=from_bounds(*bounds, 256, 256),
+              dst_crs='EPSG:3857', dst_nodata=np.nan,
+              resampling=Resampling.nearest, num_threads=1)
+    return destination
+
+
+def png(pixels):
+    stream = BytesIO()
+    Image.fromarray(pixels).save(stream, format='PNG')
+    return stream.getvalue()
+
+
+def tile_bounds(z, x, y):
     size = 2 * LIMIT / 2**z
     west, north = -LIMIT + x*size, LIMIT-y*size
-    destination = np.full((256, 256), np.nan, dtype='float32')
+    return west, north-size, west+size, north
+
+
+@lru_cache(maxsize=256)
+def render(path, revision, z, x, y, palette, vmin, vmax):
     with WORKERS, rasterio.open(path) as src:
-        reproject(source=rasterio.band(src, 1), destination=destination,
-                  src_transform=src.transform, src_crs=src.crs, src_nodata=src.nodata,
-                  dst_transform=from_bounds(west, north-size, west+size, north, 256, 256),
-                  dst_crs='EPSG:3857', dst_nodata=np.nan,
-                  resampling=Resampling.nearest, num_threads=1)
+        destination = project_tile(src, tile_bounds(z, x, y))
         thresholds = percentile_thresholds(path, revision) if palette == 'percentiles' else None
-    stream = BytesIO()
-    Image.fromarray(colorize(destination, palette, vmin, vmax, thresholds)).save(stream, format='PNG')
-    return stream.getvalue()
+    return png(colorize(destination, palette, vmin, vmax, thresholds))
+
+
+@lru_cache(maxsize=256)
+def render_anomaly(path, revision, previous_path, previous_revision, z, x, y):
+    bounds = tile_bounds(z, x, y)
+    with WORKERS, rasterio.open(path) as src, rasterio.open(previous_path) as previous:
+        difference = project_tile(src, bounds) - project_tile(previous, bounds)
+    valid = np.isfinite(difference)
+    pixels = np.zeros((*difference.shape, 4), dtype=np.uint8)
+    for channel, colors in enumerate(((166, 246, 33), (67, 245, 102), (26, 239, 172))):
+        pixels[..., channel][valid] = np.interp(difference[valid], [-0.1, 0, 0.1], colors)
+    pixels[..., 3][valid] = 255
+    return png(pixels)

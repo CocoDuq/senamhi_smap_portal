@@ -119,6 +119,15 @@ def main():
                     page.click('#coordinates-form button')
                     page.wait_for_selector('.leaflet-popup-content')
                     assert page.locator('.leaflet-popup-content').inner_text() == '0.322 m³/m³'
+                    page.select_option('#data-view', 'series')
+                    page.locator('.popup-history svg').wait_for()
+                    assert page.locator('.popup-history circle').count() == 6
+                    page.select_option('#data-view', 'anomaly')
+                    page.wait_for_function('document.querySelector(".leaflet-popup-content")?.textContent === "+0.015 m³/m³"')
+                    assert page.locator('#date').is_disabled()
+                    assert page.locator('#legend-title').inner_text() == 'Cambio de humedad'
+                    page.select_option('#data-view', 'daily')
+                    assert page.locator('#date').is_enabled()
                     assert page.locator('#temporal-section').get_attribute('open') is None
                     page.locator('#temporal-section > summary').click()
                     page.fill('#temporal-start', '2026-11-20')
@@ -141,6 +150,10 @@ def main():
                     page.click('#refresh'); page.wait_for_function('document.querySelectorAll("#layer option").length === 2')
                     page.select_option('#layer', 'smap_l4_surface')
                     assert page.locator('#date option').count() == 1
+                    page.select_option('#data-view', 'anomaly')
+                    assert 'Comparación no disponible' in page.locator('#data-view-info').inner_text()
+                    assert page.locator('#legend').is_hidden()
+                    page.select_option('#data-view', 'daily')
                     assert '0 y 5 cm' in page.locator('#product-description').inner_text()
                     if page.locator('.leaflet-control-layers-toggle').get_attribute('aria-expanded') != 'true':
                         page.locator('.leaflet-control-layers-toggle').click()

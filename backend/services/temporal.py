@@ -4,7 +4,7 @@ import os
 import re
 from collections import OrderedDict
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from functools import lru_cache, partial
 from pathlib import Path
 from shutil import copyfile
@@ -99,14 +99,20 @@ def loaded_records(scope, layer):
 
 def visible_layers(scope):
     layers = catalog.layers()
+    today = datetime.now(ZoneInfo(TIMEZONE)).date().isoformat()
+    for layer in layers:
+        latest = next((day for day in reversed(layer['dates']) if day <= today), layer['dates'][-1])
+        start = (date.fromisoformat(latest) - timedelta(days=6)).isoformat()
+        layer['recent'] = {'start': start, 'end': latest, 'metadata': {
+            day: layer['metadata_by_date'][day] for day in layer['dates'] if start <= day <= latest
+        }}
     with LOCK:
         period = PERIODS.get(scope)
     if period is None:
         return layers
     layer_id, records, _ = period
-    today = datetime.now(ZoneInfo(TIMEZONE)).date().isoformat()
     for layer in layers:
-        latest = next((day for day in reversed(layer['dates']) if day <= today), layer['dates'][-1])
+        latest = layer['recent']['end']
         metadata = {latest: layer['metadata_by_date'][latest]}
         if layer['id'] == layer_id:
             metadata.update({day: item[1] for day, item in records.items()})

@@ -7,6 +7,7 @@ import math
 import mimetypes
 import re
 import threading
+from datetime import date, timedelta
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -14,16 +15,25 @@ import fiona
 from .core import catalog
 from .core.config import FRONTEND, HOST, PORT, TIMEZONE, ROOT, data_path
 from .core.palettes import PALETTES
-from .services.point import query_point
+from .services.point import query_point, sample_point, validate_point
 from .services.history import BOUNDARY_FILES, point_history, zone_history
 from .services import temporal
-from .services.tiles import render as render_tile
+from .services.tiles import render as render_tile, render_anomaly
 from .modules.registry import load_modules
 
 LOG = logging.getLogger('portal')
 TILE_SEMAPHORE = threading.BoundedSemaphore(4)
 MODULES = []
 EXTRA_ROUTES = {}
+
+
+def anomaly_sources(layer, day):
+    previous_day = (date.fromisoformat(catalog.validate_date(day)) - timedelta(days=1)).isoformat()
+    current, meta = catalog.raster(layer, day)
+    previous, previous_meta = catalog.raster(layer, previous_day)
+    if meta['units'] != previous_meta['units']:
+        raise ValueError('Las unidades de ambos días deben coincidir')
+    return current, previous, meta, previous_day
 
 
 @lru_cache(maxsize=256)
@@ -148,16 +158,26 @@ class Handler(BaseHTTPRequestHandler):
             return self.json({'layers': temporal.visible_layers(scope), 'vectors': vectors})
         if path.startswith('/api/temporal/jobs/'):
             return self.json(temporal.job_status(scope, path.removeprefix('/api/temporal/jobs/')))
+        if path == '/api/anomaly':
+            lat, lon = float(params['lat']), float(params['lon'])
+            validate_point(lat, lon)
+            current, previous, meta, previous_day = anomaly_sources(params['layer'], params['date'])
+            sample, baseline = sample_point(current, lat, lon), sample_point(previous, lat, lon)
+            value = round(sample[0] - baseline[0], 6) if sample and baseline else None
+            return self.json({'value': value, 'units': meta['units'], 'previous_date': previous_day,
+                              'anomaly': True, 'status': 'ok' if value is not None else 'no_data'})
         if path == '/api/point':
+            loaded = {} if params.get('published') == '1' else temporal.loaded_records(scope, params['layer'])
             return self.json(query_point(params['layer'], params['date'], float(params['lat']), float(params['lon']),
                                          percentiles=params.get('mode') == 'percentiles',
-                                         record=temporal.loaded_records(scope, params['layer']).get(params['date'])))
+                                         record=loaded.get(params['date'])))
         if path == '/api/history/point':
             return self.json(point_history(params['layer'], float(params['lat']), float(params['lon']),
                                            params['start'], params['end']))
         if path == '/api/history/zone':
+            loaded = None if params.get('published') == '1' else temporal.loaded_records(scope, params['layer'])
             return self.json(zone_history(params['layer'], params['kind'], int(params['index']),
-                                          params['start'], params['end'], temporal.loaded_records(scope, params['layer'])))
+                                          params['start'], params['end'], loaded))
         if path == '/api/basins':
             file = data_path('vectors/cuencas.geojson')
             return self.json(basin_index(file, file.stat().st_mtime_ns))
@@ -181,7 +201,15 @@ class Handler(BaseHTTPRequestHandler):
             z, x, y = int(z), int(x), int(y)
             if not (0 <= z <= 18 and 0 <= x < 2**z and 0 <= y < 2**z):
                 raise ValueError('Tesela fuera de rango')
-            file, meta = temporal.loaded_records(scope, layer).get(day) or catalog.raster(layer, day)
+            if params.get('mode') == 'anomaly':
+                current, previous, _, _ = anomaly_sources(layer, day)
+                revisions = (str(current), current.stat().st_mtime_ns,
+                             str(previous), previous.stat().st_mtime_ns, z, x, y)
+                etag = '"' + hashlib.sha256(repr(revisions).encode()).hexdigest()[:24] + '"'
+                return self.respond(render_anomaly(*revisions), 'image/png',
+                                    cache='public, max-age=0, must-revalidate', etag=etag)
+            loaded = {} if params.get('published') == '1' else temporal.loaded_records(scope, layer)
+            file, meta = loaded.get(day) or catalog.raster(layer, day)
             palette = params.get('palette', meta.get('palette', 'suelo'))
             default = meta.get('default_range', [0, 1])
             vmin, vmax = float(params.get('min', default[0])), float(params.get('max', default[1]))

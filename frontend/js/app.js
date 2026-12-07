@@ -14,6 +14,16 @@ let style = {palette: 'humedad_continua', min: 0, max: 1, opacity: 0.85};
 const knownVectors = new Map();
 const day = () => element('date').value;
 const dateLabel = value => new Intl.DateTimeFormat('es-PE', {day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'}).format(new Date(value + 'T12:00:00Z'));
+const dataView = () => element('data-view').value;
+const displayedMetadata = () => dataView() === 'period' ? current.metadata_by_date : current.recent.metadata;
+const displayedDates = () => Object.keys(displayedMetadata()).sort();
+const previousCalendarDay = value => new Date(Date.parse(value) - 86400000).toISOString().slice(0, 10);
+function anomalyReference() {
+  const previous = previousCalendarDay(current.recent.end);
+  const metadata = current.recent.metadata;
+  return metadata[previous] && metadata[previous].units === metadata[current.recent.end].units ? previous : null;
+}
+
 const product = item => config.products?.[item.id] || {};
 const productLabel = item => product(item).label || item.title;
 const boundarySearches = [
@@ -35,15 +45,65 @@ async function inspect(lat, lon, center = false, zone) {
   const layer = current.id;
   view.closePopup();
   if (center) view.locate(lat, lon);
+  if (dataView() === 'series') return showRecentSeries(lat, lon, zone, signal);
+  const anomaly = dataView() === 'anomaly';
+  if (anomaly && !anomalyReference()) return;
   status('Consultando el píxel…');
   try {
-    const result = await request(pointURL(layer, day(), lat, lon, style.palette), {signal});
+    const url = anomaly
+      ? '/api/anomaly?' + new URLSearchParams({layer, date: day(), lat, lon})
+      : pointURL(layer, day(), lat, lon, style.palette, dataView() !== 'period');
+    const result = await request(url, {signal});
     if (sequence !== pointSequence) return;
     view.showValue(lat, lon, result, zone && (() => openZoneHistory(zone)));
-    status(result.value === null ? 'Sin datos válidos en esta ubicación para la fecha seleccionada.' : '');
+    status(result.value === null ? (anomaly ? 'La comparación requiere datos válidos en ambos días.'
+      : 'Sin datos válidos en esta ubicación para la fecha seleccionada.') : '');
   } catch (error) {
     if (error.name !== 'AbortError' && sequence === pointSequence) status(error.message, true);
   }
+}
+
+async function showRecentSeries(lat, lon, zone, signal) {
+  const {start, end} = current.recent;
+  const params = new URLSearchParams({layer: current.id, start, end});
+  const name = zone ? element(zone.id).selectedOptions[0].textContent : 'Serie de humedad del suelo';
+  const {popup, chart} = view.openHistoryPopup({lat, lng: lon}, name,
+    [productLabel(current), `${dateLabel(start)} – ${dateLabel(end)}`], true);
+  const path = zone ? '/api/history/zone' : '/api/history/point';
+  if (zone) {
+    params.set('kind', zone.id);
+    params.set('index', zone.index);
+    params.set('published', '1');
+  } else {
+    params.set('lat', lat);
+    params.set('lon', lon);
+  }
+  status('');
+  chart.textContent = 'Cargando serie…';
+  try {
+    const rows = await request(path + '?' + params, {signal});
+    if (!signal.aborted) drawHistory(chart, rows, zone ? zoneSeries : [{key: 'value', label: 'Humedad'}]);
+  } catch {
+    if (!signal.aborted) chart.textContent = 'No se pudo cargar la serie de los últimos siete días.';
+  }
+  if (!signal.aborted) popup.update();
+}
+
+function drawAnomalyLegend() {
+  const legend = element('legend');
+  legend.hidden = false;
+  legend.classList.remove('legend-percentiles');
+  element('legend-title').textContent = 'Cambio de humedad';
+  element('legend-unit').textContent = 'm³/m³';
+  element('legend-gradient').style.background = 'linear-gradient(90deg, #a6431a, #f6f5ef, #2166ac)';
+  element('legend-labels').replaceChildren(...['≤ −0,10', '0', '≥ +0,10'].map((text, index) => {
+    const label = document.createElement('span');
+    label.textContent = text;
+    label.style.left = `${index * 50}%`;
+    if (index === 0) label.className = 'legend-tick-start';
+    if (index === 2) label.className = 'legend-tick-end';
+    return label;
+  }));
 }
 
 function showDay(preservePopup = false) {
@@ -55,7 +115,9 @@ function showDay(preservePopup = false) {
     element('source-detail').textContent = 'Sin fecha disponible';
     return;
   }
-  const meta = current.metadata_by_date[day()], detail = product(current);
+  const meta = displayedMetadata()[day()], detail = product(current);
+  const anomaly = dataView() === 'anomaly';
+  const reference = anomaly ? anomalyReference() : null;
   const key = `${current.id}|${day()}|${meta.revision}`;
   if (rangeKey !== key) {
     rangeKey = key;
@@ -66,19 +128,46 @@ function showDay(preservePopup = false) {
     styleIsValid();
   }
   const rasterStyle = style.palette === 'percentiles' ? {...style, min: 0, max: 1} : style;
-  view.setRaster(current.id, day(), rasterStyle, meta.revision);
-  drawLegend(config, style);
+  if (anomaly && !reference) {
+    view.clearRaster();
+    element('legend').hidden = true;
+  } else if (anomaly) {
+    view.setRaster(current.id, day(), rasterStyle, `${meta.revision}|${displayedMetadata()[reference].revision}`, {anomaly: true});
+    drawAnomalyLegend();
+  } else {
+    view.setRaster(current.id, day(), rasterStyle, meta.revision, {published: dataView() !== 'period'});
+    drawLegend(config, style);
+  }
   element('source-title').textContent = detail.info_title || meta.title;
   element('source-description').textContent = detail.info_description || `Humedad del suelo · ${meta.depth || 'profundidad según producto'}.`;
-  element('source-detail').textContent = dateLabel(day());
+  element('source-detail').textContent = reference
+    ? `${dateLabel(day())} − ${dateLabel(reference)}` : dateLabel(day());
   element('sample-note').hidden = !meta.is_demo;
   element('date-info').textContent = (meta.timezone === 'America/Lima' ? 'Día calendario de Perú · UTC−5.' : `Día: ${meta.timezone || 'según producto'}.`);
-  const index = current.dates.indexOf(day());
-  element('previous').disabled = index <= 0;
-  element('next').disabled = index >= current.dates.length - 1;
+  const dates = displayedDates(), index = dates.indexOf(day());
+  const fixedDate = anomaly || dataView() === 'series';
+  element('date').disabled = fixedDate;
+  element('previous').disabled = fixedDate || index <= 0;
+  element('next').disabled = fixedDate || index >= dates.length - 1;
   status('');
   const selected = view.getSelected();
   if (selected && !preservePopup) inspect(selected.lat, selected.lon);
+}
+
+function chooseDataView(preferredDate, preservePopup = false) {
+  const dates = displayedDates();
+  const mode = dataView();
+  const selected = mode === 'anomaly' || mode === 'series' ? current.recent.end
+    : dates.includes(preferredDate) ? preferredDate : mode === 'period' ? current.latest_daily : current.recent.end;
+  options(element('date'), dates.map(value => ({value, label: dateLabel(value)})), selected);
+  element('data-view-info').textContent = {
+    daily: 'Últimos siete días calendario. Solo se muestran fechas con datos.',
+    series: 'Selecciona un punto, departamento o cuenca para ver su serie de siete días.',
+    anomaly: anomalyReference() ? 'Cambio absoluto frente al día anterior inmediato.'
+      : 'Comparación no disponible. Se requieren datos comparables del día anterior inmediato.',
+    period: '',
+  }[mode];
+  showDay(preservePopup);
 }
 
 function chooseLayer(preferredDate, preservePopup = false) {
@@ -86,6 +175,8 @@ function chooseLayer(preferredDate, preservePopup = false) {
   current = layers.find(item => item.id === element('layer').value);
   temporal.update(current?.dates || [], current?.id === previousLayer);
   if (!current) {
+    options(element('data-view'), []);
+    element('data-view-info').textContent = '';
     element('date').replaceChildren(); element('date').disabled = true;
     element('previous').disabled = element('next').disabled = true;
     element('product-description').textContent = 'No hay productos publicados.';
@@ -95,14 +186,20 @@ function chooseLayer(preferredDate, preservePopup = false) {
   const detail = product(current);
   element('product-description').textContent = detail.description || current.description || 'Descripción del producto pendiente de definir.';
   element('product-adjustment').textContent = detail.adjustment || '';
-  const selectedDate = current.dates.includes(preferredDate) ? preferredDate : current.latest_daily || current.dates.at(-1);
-  options(element('date'), current.dates.map(value => ({value, label: dateLabel(value)})), selectedDate);
-  showDay(preservePopup);
+  const views = [
+    {value: 'daily', label: 'Día por día · 7 días'},
+    {value: 'series', label: 'Serie temporal · 7 días'},
+    {value: 'anomaly', label: 'Anomalía del último día'},
+  ];
+  if (current.period_active) views.push({value: 'period', label: 'Periodo incorporado'});
+  const preferredView = preservePopup && current.period_active ? 'period' : dataView();
+  options(element('data-view'), views, preferredView);
+  chooseDataView(preferredDate, preservePopup);
 }
 
 async function loadCatalog({latest = false, preservePopup = false} = {}) {
   const selectedLayer = current?.id, selectedDate = day();
-  const wasLatest = selectedDate === (current?.latest_daily || current?.dates.at(-1));
+  const wasLatest = selectedDate === (current?.recent.end);
   element('refresh').disabled = true; element('refresh').setAttribute('aria-busy', 'true');
   try {
     const [catalog, updatedConfig] = await Promise.all([request('/api/catalog'), request('/api/config')]);
@@ -212,12 +309,16 @@ async function start() {
     document.documentElement.style.setProperty('--header-height', `${entry.target.getBoundingClientRect().height}px`);
   }).observe(document.querySelector('.topbar'));
   element('layer').addEventListener('change', () => chooseLayer());
+  element('data-view').addEventListener('change', () => {
+    if (current) chooseDataView();
+  });
   element('date').addEventListener('change', () => showDay());
   for (const [id, step] of [['previous', -1], ['next', 1]]) element(id).addEventListener('click', () => {
     if (!current) return;
-    const index = current.dates.indexOf(day()) + step;
-    if (index >= 0 && index < current.dates.length) {
-      element('date').value = current.dates[index]; showDay();
+    const dates = displayedDates();
+    const index = dates.indexOf(day()) + step;
+    if (index >= 0 && index < dates.length) {
+      element('date').value = dates[index]; showDay();
     }
   });
   element('style-form').addEventListener('submit', event => {

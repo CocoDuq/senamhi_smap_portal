@@ -180,9 +180,11 @@ export function createMap(config) {
     },
     closePopup() { map.closePopup(); },
     clearRaster() { rasterGroup.clearLayers(); raster = null; },
-    setRaster(layer, date, style, revision) {
+    setRaster(layer, date, style, revision, {anomaly = false, published = false} = {}) {
       rasterGroup.clearLayers();
       const query = new URLSearchParams({palette: style.palette, min: style.min, max: style.max, revision, scope: periodScope});
+      if (anomaly) query.set('mode', 'anomaly');
+      if (published) query.set('published', '1');
       raster = L.tileLayer(`/tiles/${encodeURIComponent(layer)}/${date}/{z}/{x}/{y}.png?${query}`, {
         pane: 'rasterPane', opacity: style.opacity, maxNativeZoom: 12, maxZoom: 14, noWrap: true,
       });
@@ -215,11 +217,12 @@ export function createMap(config) {
         fillColor: '#fff', fillOpacity: 1, weight: 2}).addTo(map);
       map.setView([lat, lon], 10);
     },
-    showValue(lat, lon, {value, percentile_range: percentileRange}, showZone) {
+    showValue(lat, lon, {value, anomaly, percentile_range: percentileRange}, showZone) {
       selected = {lat, lon};
       const node = document.createElement('div');
       const valueLabel = document.createElement('strong');
-      valueLabel.textContent = value === null ? 'Sin datos' : `${Number(value).toFixed(3)} m³/m³`;
+      const sign = anomaly && value > 0 ? '+' : '';
+      valueLabel.textContent = value === null ? 'Sin datos' : `${sign}${Number(value).toFixed(3)} m³/m³`;
       if (percentileRange) {
         const interval = document.createElement('strong');
         interval.textContent = `P${percentileRange[0]}–P${percentileRange[1]}`;
@@ -237,7 +240,8 @@ export function createMap(config) {
       L.popup({className: 'value-popup', closeButton: false, autoPan: true})
         .setLatLng([lat, lon]).setContent(node).openOn(map);
     },
-    openHistoryPopup(latlng, name, details = []) {
+    openHistoryPopup(latlng, name, details = [], rememberPoint = false) {
+      if (rememberPoint) selected = {lat: latlng.lat, lon: latlng.lng};
       const node = document.createElement('div');
       const title = document.createElement('strong');
       title.className = 'history-name';
