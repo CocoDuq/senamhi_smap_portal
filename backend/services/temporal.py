@@ -101,11 +101,13 @@ def visible_layers(scope):
     layers = catalog.layers()
     today = datetime.now(ZoneInfo(TIMEZONE)).date().isoformat()
     for layer in layers:
-        latest = next((day for day in reversed(layer['dates']) if day <= today), layer['dates'][-1])
-        start = (date.fromisoformat(latest) - timedelta(days=6)).isoformat()
-        layer['recent'] = {'start': start, 'end': latest, 'metadata': {
-            day: layer['metadata_by_date'][day] for day in layer['dates'] if start <= day <= latest
-        }}
+        recent = [day for day in layer['dates'] if day <= today][-7:] or layer['dates'][-1:]
+        previous = (date.fromisoformat(recent[0]) - timedelta(days=1)).isoformat()
+        layer['recent'] = {
+            'start': recent[0], 'end': recent[-1],
+            'metadata': {day: layer['metadata_by_date'][day] for day in recent},
+            'previous_metadata': layer['metadata_by_date'].get(previous),
+        }
     with LOCK:
         period = PERIODS.get(scope)
     if period is None:

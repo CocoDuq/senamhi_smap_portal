@@ -4,6 +4,7 @@ Instalación: pip install playwright; python -m playwright install chromium
 Ejecución: python -m scripts.check_interface [--browser RUTA]
 """
 import argparse
+from contextlib import closing
 import io
 import json
 import os
@@ -35,7 +36,15 @@ def main():
             subprocess.run([sys.executable, 'manage.py', *map(str, arguments)], cwd=root, env=env,
                            check=True, stdout=subprocess.DEVNULL)
         manage('demo')
-        with sqlite3.connect(data/'catalog.sqlite') as db:
+        boundary = {'type': 'FeatureCollection', 'features': [{
+            'type': 'Feature', 'properties': {'Nombre': 'Polígono de prueba'},
+            'geometry': {'type': 'Polygon', 'coordinates': [[
+                [-73.4, -3.9], [-73.1, -3.9], [-73.1, -3.6], [-73.4, -3.6], [-73.4, -3.9],
+            ]]},
+        }]}
+        for filename in ['limite_departamentos.geojson', 'cuencas.geojson']:
+            (data/'vectors'/filename).write_text(json.dumps(boundary), encoding='utf-8')
+        with closing(sqlite3.connect(data/'catalog.sqlite')) as db:
             sample = data/db.execute('SELECT path FROM rasters WHERE day=?', ('2026-11-25',)).fetchone()[0]
         with (Path(temporary)/'server.log').open('w') as log:
             process = subprocess.Popen([sys.executable, 'manage.py', 'serve'], cwd=root, env=env, stdout=log, stderr=log)
@@ -80,7 +89,9 @@ def main():
                     page.goto(base, wait_until='networkidle'); ready(page)
                     assert page.title().startswith('ATHENA')
                     assert page.locator('.sidebar > .panel > summary').all_text_contents() == [
-                        'Fuente de información', 'Monitoreo diario', 'Análisis temporal', 'Localización']
+                        'Fuente de información', 'Monitoreo diario', 'Localización']
+                    assert page.locator('#data-view option').all_text_contents() == [
+                        'Humedad de suelo superficial', 'Anomalía diaria']
                     page.locator('#startup-loader').wait_for(state='hidden')
                     page.locator('#map-appearance > summary').click()
                     assert page.locator('.institutional-logos img').evaluate_all('(a)=>a.every(i=>i.naturalWidth>0)')
@@ -117,27 +128,29 @@ def main():
                     page.mouse.move(500, 400)
                     page.fill('#latitude', '-3.75'); page.fill('#longitude', '-73.25')
                     page.click('#coordinates-form button')
-                    page.wait_for_selector('.leaflet-popup-content')
-                    assert page.locator('.leaflet-popup-content').inner_text() == '0.322 m³/m³'
-                    page.select_option('#data-view', 'series')
                     page.locator('.popup-history svg').wait_for()
                     assert page.locator('.popup-history circle').count() == 6
+                    page.locator('.leaflet-popup-close-button').click()
+                    page.locator('#map').click()
+                    page.locator('.popup-history svg').wait_for()
+                    page.select_option('#date', '2026-11-24')
+                    page.wait_for_selector('.leaflet-raster-pane .leaflet-tile[src*="/2026-11-24/"]')
+                    page.select_option('#date', '2026-11-25')
+                    page.click('#coordinates-form button')
                     page.select_option('#data-view', 'anomaly')
                     page.wait_for_function('document.querySelector(".leaflet-popup-content")?.textContent === "+0.015 m³/m³"')
-                    assert page.locator('#date').is_disabled()
-                    assert page.locator('#legend-title').inner_text() == 'Cambio de humedad'
-                    page.select_option('#data-view', 'daily')
                     assert page.locator('#date').is_enabled()
-                    assert page.locator('#temporal-section').get_attribute('open') is None
-                    page.locator('#temporal-section > summary').click()
-                    page.fill('#temporal-start', '2026-11-20')
-                    page.fill('#temporal-end', '2026-11-25')
-                    page.click('#temporal-series')
-                    page.click('#temporal-view')
-                    with page.expect_response(lambda response: response.url.split('?')[0].endswith('/api/temporal/jobs')) as temporal:
-                        page.locator('#map').click()
-                    assert temporal.value.status == 202
-                    page.get_by_role('button', name='Descargar CSV').wait_for()
+                    assert page.locator('#legend-title').inner_text() == 'Cambio de humedad'
+                    page.select_option('#anomaly-statistic', 'median')
+                    for polygon_type in ['department', 'basin']:
+                        page.select_option('#' + polygon_type, '0')
+                        page.get_by_text('· +0.015 m³/m³', exact=False).wait_for()
+                        assert page.locator('.popup-history .history-legend li').all_text_contents() == [
+                            'Mínimo', 'Máximo', 'Promedio', 'Mediana']
+                    page.select_option('#date', '2026-11-20')
+                    page.get_by_text('Anomalía de la mediana no disponible.', exact=False).wait_for()
+                    page.select_option('#data-view', 'daily')
+                    page.select_option('#date', '2026-11-25')
                     manage('import-raster', '--input', sample, '--layer', 'demo_surface', '--date', '2026-11-26', '--title', 'Ejemplo', '--demo', '--timezone', 'America/Lima')
                     page.click('#refresh')
                     page.wait_for_function('document.querySelector("#date").value === "2026-11-26"')
@@ -176,7 +189,7 @@ def main():
                         mobile.close()
                     assert not errors, errors
                     browser.close()
-                    print('OK: temas, rango 0–1, leyenda, consulta, catálogo, productos, vectores, acerca de y tres tamaños de pantalla.')
+                    print('OK: fechas, mapa, series de punto y polígono, anomalías, temas, catálogo y tres tamaños de pantalla.')
             finally:
                 process.terminate(); process.wait(timeout=10)
 
