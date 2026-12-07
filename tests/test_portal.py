@@ -56,6 +56,38 @@ class PortalTests(unittest.TestCase):
     def get(self, suffix):
         return urllib.request.urlopen(self.base+suffix)
 
+    def test_recent_views_keep_calendar_gaps_and_compare_only_adjacent_days(self):
+        layer = 'recent_test'
+        meta = {'title': 'Fixture reciente', 'units': 'm3/m3', 'is_demo': True}
+        for day, value in [('2026-11-01', 0.1), ('2026-11-15', 0.2),
+                           ('2026-11-19', 0.25), ('2026-11-20', 0.3)]:
+            values = np.full((10, 10), value, dtype='float32')
+            values[0, 0] = np.nan
+            publish_array(values, self.transform, 'EPSG:4326', layer, day, meta)
+        with self.get('/api/catalog') as response:
+            recent = next(item['recent'] for item in json.load(response)['layers'] if item['id'] == layer)
+        self.assertEqual((recent['start'], recent['end']), ('2026-11-14', '2026-11-20'))
+        self.assertEqual(list(recent['metadata']), ['2026-11-15', '2026-11-19', '2026-11-20'])
+        location = 'lat=-3.15&lon=-73.85'
+        with self.get(f'/api/history/point?layer={layer}&start={recent["start"]}&end={recent["end"]}&{location}') as response:
+            series = json.load(response)
+        self.assertEqual(len(series), 7)
+        self.assertIsNone(series[0]['value'])
+        self.assertEqual(series[-1]['value'], 0.3)
+        with self.get(f'/api/anomaly?layer={layer}&date=2026-11-20&{location}') as response:
+            anomaly = json.load(response)
+        self.assertEqual(anomaly['previous_date'], '2026-11-19')
+        self.assertAlmostEqual(anomaly['value'], 0.05)
+        with self.get(f'/api/anomaly?layer={layer}&date=2026-11-20&lat=-3.05&lon=-73.95') as response:
+            self.assertIsNone(json.load(response)['value'])
+        with self.assertRaises(urllib.error.HTTPError) as missing:
+            self.get(f'/api/anomaly?layer={layer}&date=2026-11-19&{location}')
+        self.assertEqual(missing.exception.code, 404)
+        with self.get(f'/tiles/{layer}/2026-11-20/7/37/65.png?mode=anomaly') as response:
+            image = Image.open(BytesIO(response.read())).convert('RGBA')
+        self.assertGreater(image.getchannel('A').getextrema()[1], 0)
+        self.assertEqual(image.getchannel('A').getextrema()[0], 0)
+
     def test_day_lima_window_and_nine_weights(self):
         start, end = day_window('2026-11-20')
         self.assertEqual(start.hour, 5)

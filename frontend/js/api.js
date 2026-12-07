@@ -37,8 +37,9 @@ export function post(path, body, signal) {
   return request(path, {method: 'POST', headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({...body, scope: periodScope}), signal});
 }
-export function pointURL(layer, date, lat, lon, mode) {
+export function pointURL(layer, date, lat, lon, mode, published = false) {
   const params = new URLSearchParams({layer, date, lat, lon});
   if (mode === 'percentiles') params.set('mode', mode);
+  if (published) params.set('published', '1');
   return '/api/point?' + params;
 }
